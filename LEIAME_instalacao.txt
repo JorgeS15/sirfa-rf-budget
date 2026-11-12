@@ -1,0 +1,37 @@
+RF BUDGET SIRFA - PREPARAR UM PC NOVO (Windows)
+================================================
+
+1. INSTALAR O PYTHON (só na primeira vez)
+   - Descarregar de https://www.python.org/downloads/ (versão 3.10 ou mais recente).
+   - No instalador, marcar "Add python.exe to PATH".
+   - Confirmar numa Linha de Comandos (cmd):
+       python --version
+
+2. COPIAR A PASTA rf_budget
+   Tem de ter: app.py, sirfa_model.py, requirements.txt, paginas\ e docs\
+   NÃO copiar a pasta .venv de outro PC (não funciona noutra máquina).
+
+3. CRIAR O AMBIENTE E INSTALAR AS BIBLIOTECAS (só na primeira vez)
+   Abrir o cmd dentro da pasta rf_budget e correr:
+       python -m venv .venv
+       .venv\Scripts\activate.bat
+       python -m pip install --upgrade pip
+       python -m pip install -r requirements.txt
+   (instala streamlit, numpy, pandas, plotly e openpyxl)
+
+4. ARRANCAR O PROGRAMA (sempre que for usar)
+       cd "caminho\para\rf_budget"
+       .venv\Scripts\activate.bat
+       python -m streamlit run app.py
+   Abre no browser em http://localhost:8501
+   Para parar: Ctrl+C no cmd.
+
+PROBLEMAS COMUNS
+   - "'python' is not recognized": reinstalar o Python com "Add to PATH",
+     ou usar "py" em vez de "python".
+   - "'streamlit' is not recognized": usar sempre "python -m streamlit ...".
+   - No PowerShell em vez do cmd: ativar com .venv\Scripts\Activate.ps1
+     (se bloquear: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned).
+   - Porta ocupada: python -m streamlit run app.py --server.port 8502
+   - Pasta no ownCloud: excluir a .venv da sincronização (são milhares de
+     ficheiros), ou criá-la fora do ownCloud.
