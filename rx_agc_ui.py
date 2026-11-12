@@ -39,6 +39,13 @@ def _runs(xs, flags):
     return out
 
 
+def _fmt_runs(runs) -> str:
+    if not runs:
+        return "nenhum"
+    txt = [f"{a:+.1f} a {b:+.1f}" if b > a else f"{a:+.1f}" for a, b in runs]
+    return ", ".join(txt[:4]) + (f" … ({len(runs)} troços)" if len(runs) > 4 else "")
+
+
 def render(P: dict, res: dict, corners: list[str]) -> None:
     ss = st.session_state
     if "rx_cfgs" not in ss:
@@ -101,7 +108,7 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
     freqs = [P[a]["freq"] for a, _ in pairs]
 
     # ------------------------------------------------------------- alvo do detetor
-    Q, CANDS, JAN = [], [], []
+    Q, CANDS, JAN, COV = [], [], [], []
     for (cmax, _), f in zip(pairs, freqs):
         q = dict(P[cmax])
         q["rx_bypass"] = 1.0 if path == "Bypass" else 0.0
@@ -109,6 +116,12 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
         Q.append(q)
         CANDS.append(cands)
         JAN.append(rc.target_window(cands, pins, q["det_min"], q["det_max"], tol=tol, backoff=backoff))
+    # cobertura numa grelha comum (para o melhor alvo quando não há janela)
+    g_lo = max(q_["det_min"] for q_ in Q)
+    g_hi = min(q_["det_max"] for q_ in Q)
+    for q_, c_ in zip(Q, CANDS):
+        COV.append(rc.target_coverage(c_, pins, g_lo + tol, g_hi - tol, tol=tol, backoff=backoff)
+                   if g_hi - g_lo >= 2 * tol else None)
     st.markdown("**Alvo no detetor**")
     COMUM = rc.intersect_windows(*JAN)
     a1, a2, a3 = st.columns([2.4, 1.3, 1.3])
@@ -140,18 +153,23 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
     if alvo_modo == "Manual":
         igual_manual = a1.checkbox("Mesmo alvo em todas as frequências", value=True, key="agc_rx_alvo_igual")
     t_comum = _topo(COMUM)
+    best_comum = rc.best_target(COV) if all(c is not None for c in COV) and COV else None
     targets, sem_janela = [], []
     for k, (q, jan, col_w, f) in enumerate(zip(Q, JAN, (a2, a3), freqs)):
         mid = (q["det_min"] + q["det_max"]) / 2
         if alvo_modo.startswith("Igual"):
-            t = t_comum if t_comum is not None else mid
             if t_comum is None:
                 sem_janela.append(f)
+                t = best_comum[0] if best_comum else mid
+            else:
+                t = t_comum
         elif alvo_modo.startswith("Topo") or alvo_modo.startswith("Centro"):
             t = (_topo if alvo_modo.startswith("Topo") else _centro)(jan)
             if t is None:
-                t = mid
                 sem_janela.append(f)
+                tk, nk = rc.target_coverage(CANDS[k], pins, q["det_min"] + tol, q["det_max"] - tol, tol=tol,
+                                            backoff=backoff)
+                t = float(tk[np.flatnonzero(nk == nk.max())[-1]])
         elif alvo_modo == "Manual":
             dflt = t_comum if t_comum is not None else (_topo(jan) or mid)
             if igual_manual and k > 0:
@@ -173,7 +191,9 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
     if sem_janela:
         st.warning("Sem janela " + ("comum" if alvo_modo.startswith("Igual") else
                                     "a " + ", ".join(f"{f:g} GHz" for f in sem_janela))
-                   + ": usado o meio da gama do AD8318.")
+                   + f": não há nenhum alvo que deixe o detetor plano em toda a gama de Pin. Usado o alvo que "
+                   f"acerta no maior número de pontos de Pin (de {len(pins)} por frequência); nos restantes o "
+                   "detetor sai do alvo. Para mexer no alvo à mão, escolhe «Manual».")
     if any(not j for j in JAN):
         st.info("Sem janela numa das frequências: a gama de Pin escolhida é mais larga do que a gama de ganho "
                 "que a cadeia consegue cobrir (atenuadores + LNA com bypass) sem sair da gama do AD8318 ou "
@@ -311,8 +331,7 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
         resumo.append({
             "Freq. (GHz)": f"{f:g}",
             "Alvo no detetor (dBm)": f"{target:+.1f}",
-            "Pin com detetor na gama e sem compressão (dBm)": (", ".join(f"{a:+.1f} a {b:+.1f}" for a, b in
-                                                _runs(x, [e.startswith("OK") for e in est])) or "nenhum"),
+            "Pin com detetor na gama e sem compressão (dBm)": _fmt_runs(_runs(x, [e.startswith("OK") for e in est])),
             "Pin onde o LNA comuta para bypass (dBm)": (", ".join(f"{v:+.1f}" for v in sw_pts) if sw_pts
                                                       else ("sem comutação" if has_byp else "—")),
             "Estado dos ATT (dB, cada)": f"{min(att):g} a {max(att):g}",

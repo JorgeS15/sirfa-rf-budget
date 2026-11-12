@@ -542,3 +542,29 @@ def intersect_windows(*wins: list[tuple[float, float]]) -> list[tuple[float, flo
                     nxt.append((lo, hi))
         cur = nxt
     return cur
+
+
+def target_coverage(cands: list[dict], pins, det_min: float, det_max: float, tol: float = 0.5,
+                    backoff: float = 0.0, step: float = 0.5):
+    """Para cada alvo t (grelha de `step` dB na gama do AD8318), quantos Pin o AGC acerta (±tol, sem
+    compressão). Serve para escolher o melhor alvo quando não há janela sem saturação."""
+    t = np.arange(det_min, det_max + step / 2, step)
+    n = np.zeros_like(t, dtype=int)
+    g = np.array([c["g"]["typ"] for c in cands])
+    m0 = np.array([c["marg0"] for c in cands])
+    for pin in pins:
+        sel = (m0 - pin) >= backoff
+        if not sel.any():
+            continue
+        lv = pin + g[sel]
+        n += (np.abs(lv[:, None] - t[None, :]) <= tol + 1e-9).any(axis=0)
+    return t, n
+
+
+def best_target(covs, pref_high: bool = True) -> tuple[float, int]:
+    """Alvo comum que maximiza o total de Pin acertados (somado nas frequências); empate → o mais alto."""
+    t = covs[0][0]
+    tot = sum(c[1] for c in covs)
+    best = np.flatnonzero(tot == tot.max())
+    i = best[-1] if pref_high else best[0]
+    return float(t[i]), int(tot[i])
