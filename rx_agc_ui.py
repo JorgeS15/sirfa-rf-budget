@@ -49,7 +49,7 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
     st.subheader("Resposta RX com AGC — em função da potência na antena")
     st.write("Para cada potência na antena RX, o AGC escolhe o estado dos atenuadores (um só controlo, igual "
              "em todos) e, se a cadeia tiver um «HMC8410 com bypass», se esse LNA fica ligado ou em bypass. "
-             "Objetivo: o sinal no detetor a meio da gama do AD8318. A cadeia vem das configurações guardadas "
+             "Objetivo: o sinal no detetor num alvo ajustável (ver «Alvo no detetor»). A cadeia vem das configurações guardadas "
              "no separador «Cadeia RX (ruído)» (versão guardada). Valores típicos dos datasheets, com mínimo e "
              "máximo como banda.")
 
@@ -98,14 +98,61 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
     pairs = [(corners[0], corners[1]), (corners[2], corners[3])]
     freqs = [P[a]["freq"] for a, _ in pairs]
 
+    # ------------------------------------------------------------- alvo do detetor
+    Q, CANDS, JAN = [], [], []
+    for (cmax, _), f in zip(pairs, freqs):
+        q = dict(P[cmax])
+        q["rx_bypass"] = 1.0 if path == "Bypass" else 0.0
+        cands = rc.precompute_states(rows, f, q)
+        Q.append(q)
+        CANDS.append(cands)
+        JAN.append(rc.target_window(cands, pins, q["det_min"], q["det_max"], tol=tol, backoff=backoff))
+    st.markdown("**Alvo no detetor**")
+    a1, a2, a3 = st.columns([2.4, 1.3, 1.3])
+    alvo_modo = a1.radio(
+        "Como escolher o alvo", ["Topo da janela sem saturação", "Centro da janela sem saturação", "Meio da gama do AD8318", "Manual"],
+        key="agc_rx_alvo_modo",
+        help="Janela sem saturação = alvos para os quais, em todo o intervalo de Pin escolhido, existe sempre "
+             f"um estado que põe o detetor a ±{tol:g} dB do alvo sem compressão: o detetor fica plano e os "
+             "atenuadores nunca ficam presos em 0 ou 31,5 dB. O topo da janela é o alvo mais alto possível: "
+             "menos atenuação (menor NF) e sinal mais acima da fuga pelo switch e do ruído.")
+    targets = []
+    for k, (q, jan, col_w, f) in enumerate(zip(Q, JAN, (a2, a3), freqs)):
+        mid = (q["det_min"] + q["det_max"]) / 2
+        if jan:
+            lo, hi = max(jan, key=lambda ab: ab[1] - ab[0])
+            centro = math.floor(((lo + hi) / 2) * 2) / 2
+            topo = math.floor(hi * 2 + 1e-9) / 2
+            if topo < lo:
+                topo = round((lo + hi), 1) / 2
+        else:
+            centro = topo = None
+        if alvo_modo == "Manual":
+            t = col_w.number_input(f"Alvo a {f:g} GHz (dBm)", float(q["det_min"]), float(q["det_max"]),
+                                   float(centro if centro is not None else mid), 0.5, key=f"agc_rx_alvo_{k}")
+        elif alvo_modo.startswith("Centro") and centro is not None:
+            t = centro
+        elif alvo_modo.startswith("Topo") and topo is not None:
+            t = topo
+        else:
+            t = mid
+        targets.append(t)
+        jtxt = ("; ".join(f"{a:+.1f} a {b:+.1f}" for a, b in jan) + " dBm") if jan else "nenhuma"
+        if alvo_modo != "Manual":
+            col_w.metric(f"Alvo a {f:g} GHz", f"{t:+.1f} dBm")
+        col_w.caption(f"Janela sem saturação: {jtxt}")
+        if (alvo_modo.startswith("Centro") or alvo_modo.startswith("Topo")) and centro is None:
+            col_w.warning("Não há janela para este intervalo de Pin: usado o meio da gama do AD8318.")
+    if any(not j for j in JAN):
+        st.info("Sem janela numa das frequências: a gama de Pin escolhida é mais larga do que a gama de ganho "
+                "que a cadeia consegue cobrir (atenuadores + LNA com bypass) sem sair da gama do AD8318 ou "
+                "comprimir. Estreita a gama de Pin, baixa a margem mínima ou muda a configuração.")
+
     fig = make_subplots(rows=5, cols=2, shared_xaxes=True, vertical_spacing=0.045, horizontal_spacing=0.07,
                         subplot_titles=[f"{f:g} GHz" for f in freqs] + [""] * 8)
     resumo, avisos_all = [], []
     for col, ((cmax, _), f, colr) in enumerate(zip(pairs, freqs, FREQ_COLORS), start=1):
-        q = dict(P[cmax])
-        q["rx_bypass"] = 1.0 if path == "Bypass" else 0.0
-        target = (q["det_min"] + q["det_max"]) / 2
-        cands = rc.precompute_states(rows, f, q)
+        q, cands, target, jan = Q[col - 1], CANDS[col - 1], targets[col - 1], JAN[col - 1]
         R = rc.agc_vs_pin(cands, pins, target, q["det_min"], q["det_max"], tol=tol, manual=manual,
                           regra=regra, backoff=backoff)
         leak = res[cmax].leak_sw_det                 # TX no caso máx. → fuga mais alta (pior caso)
@@ -175,6 +222,9 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
         fig.add_hline(y=leak, line=dict(color="#e67e22", dash="dashdot", width=1.5), row=2, col=col,
                       annotation_text=f"fuga {leak:+.1f} (TX máx.; mín. {leak_lo:+.1f})", annotation_position="bottom right",
                       annotation_font_size=9)
+        for a_, b_ in jan:
+            fig.add_hrect(y0=a_, y1=b_, fillcolor="rgba(31, 78, 156, 0.07)", line=dict(color="rgba(31,78,156,0.35)",
+                          width=1, dash="dot"), layer="below", row=2, col=col)
         fig.add_hline(y=target, line=dict(color="#2e8b57", width=1), row=2, col=col,
                       annotation_text=f"alvo {target:+.1f}", annotation_position="top left", annotation_font_size=9)
         # 3. NF
@@ -254,7 +304,7 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
                       margin=dict(l=60, r=20, t=90, b=60),
                       legend=dict(orientation="h", y=1.04, x=0.5, xanchor="center", yanchor="bottom"))
     st.plotly_chart(fig, width="stretch")
-    st.caption("Zona laranja = LNA com bypass em bypass; zona vermelha clara (linha 2) = pontos com problema. "
+    st.caption("Zona laranja = LNA com bypass em bypass; faixa azul pontilhada (linha 2) = janela de alvos sem saturação; zona vermelha clara (linha 2) = pontos com problema. "
                "Linha 2: sinal no detetor (típ.); a banda é onde ficaria com os mesmos estados se os ganhos fossem os "
                "mín./máx. dos datasheets — um AGC em malha fechada mede o detetor e corrige isso mudando o estado. "
                "Tracejado = total com ruído e fuga pelo switch RX/TX; alvo e gama do AD8318 (verde). A fuga usa o TX "

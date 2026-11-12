@@ -468,3 +468,35 @@ def agc_vs_pin(cands: list[dict], pins, target: float, det_min: float, det_max: 
                                            "pior": pin - c["ktb"] - c["nf"]["pior"]},
                     "ruido": noise, "margem": marg, "critico": c["critico"], "estado": estado})
     return res
+
+
+def target_window(cands: list[dict], pins, det_min: float, det_max: float, tol: float = 0.5,
+                  backoff: float = 0.0, step: float = 0.05) -> list[tuple[float, float]]:
+    """Alvos do detetor (dBm) para os quais o AGC acerta (±tol) em TODOS os Pin, sem compressão.
+
+    Para cada Pin, um alvo t serve se existe uma combinação c com margem de compressão ≥ backoff e
+    |Pin + G_c − t| ≤ tol. A janela é a interseção, em todos os Pin, desses conjuntos (dentro da gama do
+    AD8318). Com um alvo dentro da janela, o detetor fica plano e os atenuadores nunca saturam."""
+    t = np.arange(det_min, det_max + step / 2, step)
+    ok = np.ones_like(t, dtype=bool)
+    g = np.array([c["g"]["typ"] for c in cands])
+    m0 = np.array([c["marg0"] for c in cands])
+    for pin in pins:
+        sel = (m0 - pin) >= backoff
+        if not sel.any():
+            return []
+        lv = pin + g[sel]
+        hit = (np.abs(lv[:, None] - t[None, :]) <= tol + 1e-9).any(axis=0)
+        ok &= hit
+        if not ok.any():
+            return []
+    out, start = [], None
+    for i, v in enumerate(ok):
+        if v and start is None:
+            start = t[i]
+        if not v and start is not None:
+            out.append((float(start), float(t[i - 1])))
+            start = None
+    if start is not None:
+        out.append((float(start), float(t[-1])))
+    return out
