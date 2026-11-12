@@ -166,9 +166,9 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
     sc = st.columns([2, 1.2, 3])
     att_sel = sc[0].select_slider("Estado dos atenuadores (dB, cada) para a NF ao longo da cadeia e a tabela",
                                   options=STATES, value=0.0, disabled=not has_att, key="rx_att_sel")
-    lnab = sc[1].radio("LNA com bypass", ["Ligado", "Bypass"], key="rx_lnab", disabled=not has_byp,
+    lnab = sc[1].radio("LNA com bypass", ["A amplificar", "Em bypass"], key="rx_lnab", disabled=not has_byp,
                        help="Só para blocos «HMC8410 com bypass». Aplica-se a todos os gráficos deste separador.") \
-        == "Bypass"
+        == "Em bypass"
     sc[2].info(f"Sinal na antena RX (barra lateral): {freqs[0]:g} GHz de {pin[0]['min']:+.1f} a "
                f"{pin[0]['max']:+.1f} dBm · {freqs[1]:g} GHz de {pin[1]['min']:+.1f} a {pin[1]['max']:+.1f} dBm. "
                f"Filtro RX: {'bypass' if P[corners[0]].get('rx_bypass', 0) >= 0.5 else 'passa-banda'}.")

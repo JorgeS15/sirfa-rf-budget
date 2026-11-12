@@ -64,17 +64,19 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
     rows = rc.clean_rows(cfgs[cfg])
     has_att, has_byp = rc.has_attenuator(rows), rc.has_lna_bypass(rows)
     n_att = sum(1 for r in rows if r["Bloco"] == "HMC425A (atenuador)")
+    lna_nome = next((r.get("Etiqueta") or "LNA 2" for r in rows if r["Bloco"] == "HMC8410 com bypass (2× ADRF5019)"),
+                    "LNA 2")
 
     d1, d2, d3, d4 = st.columns([1.3, 2.2, 2, 2])
     agc_on = d1.toggle("AGC ativo", value=True, key="agc_rx_on")
     if agc_on:
         regra_lbl = d2.radio(
-            "Regra para o LNA com bypass", ["LNA ligado enquanto houver margem", "Menor NF"],
+            f"Regra para o {lna_nome} (com bypass)", [f"{lna_nome} a amplificar enquanto houver margem", "Menor NF"],
             key="agc_rx_regra", disabled=not has_byp,
             help="«LNA ligado enquanto houver margem»: o LNA só passa a bypass quando a margem até ao P1dB "
                  "(pior caso) fica abaixo do mínimo pedido — uma única comutação. «Menor NF»: escolhe a "
                  "combinação de menor NF; pode comutar mais do que uma vez ao longo de Pin.")
-        regra = "prioridade" if regra_lbl.startswith("LNA") else "nf"
+        regra = "nf" if regra_lbl == "Menor NF" else "prioridade"
         backoff = d3.slider("Margem mínima até ao P1dB (dB)", 0.0, 15.0, 0.0, 0.5, key="agc_rx_backoff",
                             help="0 dB = só se exige que nenhum andar passe o P1dB no pior caso (P1dB mín. "
                                  "do datasheet, ganhos máx.). Valores maiores afastam o ponto de operação "
@@ -84,7 +86,7 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
         regra, backoff = "prioridade", 0.0
         st_att = d2.select_slider("Estado dos atenuadores (dB, cada)", options=rc.ATT_STATES, value=0.0,
                                   disabled=not has_att, key="agc_rx_att_man")
-        lna_b = d3.toggle("LNA com bypass em bypass", value=False, disabled=not has_byp, key="agc_rx_lna_man")
+        lna_b = d3.toggle(f"{lna_nome} em bypass (não amplifica)", value=False, disabled=not has_byp, key="agc_rx_lna_man")
         manual = (st_att if has_att else 0.0, bool(lna_b) and has_byp)
     tol = 0.5
     d4.caption(f"Tolerância ao alvo ±{tol:g} dB. {n_att} atenuador(es) com o mesmo estado → passo de "
@@ -211,7 +213,7 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
             for rr in range(1, 6):
                 fig.add_vrect(x0=a - 0.25, x1=b_ + 0.25, fillcolor=BYP_FILL, line_width=0, layer="below",
                               row=rr, col=col)
-            fig.add_annotation(x=(a + b_) / 2, y=1.0, yref="y domain", text="LNA em bypass",
+            fig.add_annotation(x=(a + b_) / 2, y=1.0, yref="y domain", text=f"{lna_nome} em bypass",
                                showarrow=False, font=dict(size=10, color="#d35400"), yanchor="bottom",
                                row=1, col=col)
         # problemas
@@ -224,10 +226,10 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
         fig.add_trace(go.Scatter(
             x=x, y=att, mode="lines", line=dict(color=colr, width=2.5, shape="hv"),
             name="estado de cada atenuador", legendgroup="att", showlegend=show,
-            customdata=np.stack([cod, [r["att_total"] for r in R], ["bypass" if b else "ligado" for b in byp]],
+            customdata=np.stack([cod, [r["att_total"] for r in R], [f"{lna_nome} em BYPASS (não amplifica)" if b else f"{lna_nome} a amplificar" for b in byp]],
                                 axis=1),
             hovertemplate="Pin %{x:.1f} dBm<br>estado %{y:.1f} dB (código %{customdata[0]}, "
-                          "total %{customdata[1]} dB)<br>LNA com bypass: %{customdata[2]}<extra></extra>"),
+                          "total %{customdata[1]} dB)<br>%{customdata[2]}<extra></extra>"),
             row=1, col=col)
         # 2. detetor
         fig.add_hrect(y0=q["det_min"], y1=q["det_max"], fillcolor=DET_FILL, line_width=0, layer="below",
@@ -311,7 +313,7 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
             "Alvo no detetor (dBm)": f"{target:+.1f}",
             "Pin com detetor na gama e sem compressão (dBm)": (", ".join(f"{a:+.1f} a {b:+.1f}" for a, b in
                                                 _runs(x, [e.startswith("OK") for e in est])) or "nenhum"),
-            "Comutação do LNA com bypass (Pin, dBm)": (", ".join(f"{v:+.1f}" for v in sw_pts) if sw_pts
+            "Pin onde o LNA comuta para bypass (dBm)": (", ".join(f"{v:+.1f}" for v in sw_pts) if sw_pts
                                                       else ("sem comutação" if has_byp else "—")),
             "Estado dos ATT (dB, cada)": f"{min(att):g} a {max(att):g}",
             "NF típ. (dB)": f"{min(nft):.2f} a {max(nft):.2f}",
@@ -333,7 +335,7 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
                       margin=dict(l=60, r=20, t=90, b=60),
                       legend=dict(orientation="h", y=1.04, x=0.5, xanchor="center", yanchor="bottom"))
     st.plotly_chart(fig, width="stretch")
-    st.caption("Zona laranja = LNA com bypass em bypass; faixa azul pontilhada (linha 2) = janela de alvos sem saturação; zona vermelha clara (linha 2) = pontos com problema. "
+    st.caption("Zona laranja = LNA com bypass em bypass (não amplifica); sem zona laranja, está a amplificar; faixa azul pontilhada (linha 2) = janela de alvos sem saturação; zona vermelha clara (linha 2) = pontos com problema. "
                "Linha 2: sinal no detetor (típ.); a banda é onde ficaria com os mesmos estados se os ganhos fossem os "
                "mín./máx. dos datasheets — um AGC em malha fechada mede o detetor e corrige isso mudando o estado. "
                "Tracejado = total com ruído e fuga pelo switch RX/TX; alvo e gama do AD8318 (verde). A fuga usa o TX "
