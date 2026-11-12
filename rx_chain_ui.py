@@ -120,7 +120,7 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
         ss["rx_cfg_pending"] = next(iter(cfgs))
         ss["rx_cfg_ver"] += 1
     if b[4].button("Repor exemplos", key="rx_b_reset",
-                   help="Volta às 4 configurações de exemplo (apaga as tuas do ficheiro)."):
+                   help="Volta às configurações de exemplo (apaga as tuas do ficheiro)."):
         ss["rx_cfgs"] = json.loads(json.dumps(rc.DEFAULT_CONFIGS))
         msg = rc.save_configs(ss["rx_cfgs"]) or "Exemplos repostos."
         ss["rx_cfg_pending"] = next(iter(ss["rx_cfgs"]))
@@ -160,12 +160,16 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
     leak = [{"max": res[a].leak_sw_det, "min": res[b_].leak_sw_det} for a, b_ in pairs]
     colors = FREQ_COLORS
     has_att = rc.has_attenuator(rows)
+    has_byp = rc.has_lna_bypass(rows)
 
     st.divider()
-    sc = st.columns([2, 3])
-    att_sel = sc[0].select_slider("Estado do atenuador para a NF ao longo da cadeia e para a tabela (dB)",
+    sc = st.columns([2, 1.2, 3])
+    att_sel = sc[0].select_slider("Estado dos atenuadores (dB, cada) para a NF ao longo da cadeia e a tabela",
                                   options=STATES, value=0.0, disabled=not has_att, key="rx_att_sel")
-    sc[1].info(f"Sinal na antena RX (barra lateral): {freqs[0]:g} GHz de {pin[0]['min']:+.1f} a "
+    lnab = sc[1].radio("LNA com bypass", ["Ligado", "Bypass"], key="rx_lnab", disabled=not has_byp,
+                       help="Só para blocos «HMC8410 com bypass». Aplica-se a todos os gráficos deste separador.") \
+        == "Bypass"
+    sc[2].info(f"Sinal na antena RX (barra lateral): {freqs[0]:g} GHz de {pin[0]['min']:+.1f} a "
                f"{pin[0]['max']:+.1f} dBm · {freqs[1]:g} GHz de {pin[1]['min']:+.1f} a {pin[1]['max']:+.1f} dBm. "
                f"Filtro RX: {'bypass' if P[corners[0]].get('rx_bypass', 0) >= 0.5 else 'passa-banda'}.")
 
@@ -178,8 +182,8 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
     figA = make_subplots(rows=1, cols=2, subplot_titles=[f"{f:g} GHz" for f in freqs], horizontal_spacing=0.06)
     for col, (f, pi, lk, colr) in enumerate(zip(freqs, pin, leak, colors), start=1):
         q = P[pairs[col - 1][0]]
-        a_hi = rc.analyse(rows, f, 0.0, q, pi)
-        a_lo = rc.analyse(rows, f, 31.5 if has_att else 0.0, q, pi)
+        a_hi = rc.analyse(rows, f, 0.0, q, pi, lna_bypass=lnab)
+        a_lo = rc.analyse(rows, f, 31.5 if has_att else 0.0, q, pi, lna_bypass=lnab)
         x = ["Antena"] + [f"{i + 1}<br>{s['nome']}" for i, s in enumerate(a_hi["stages"])]
         for an, sig, dash, lab in ((a_hi, "max", None, "forte · ATT 0 dB"), (a_lo, "min", "dash", "fraco · ATT máx.")):
             p0 = pi[sig]
@@ -215,7 +219,7 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
                        annotation_position="bottom right", annotation_font_size=10, row=1, col=col)
         nz = a_lo["ruido_det"]["typ"]
         for yv, nm, dash_, cc in ((nz, "ruído no detetor (fraco, ATT máx.)", "dot", "#777"),
-                                  (lk["min"], "fuga pelo switch RX/TX", "dashdot", "#e67e22")):
+                                  (lk["max"], "fuga pelo switch RX/TX (TX caso máx.)", "dashdot", "#e67e22")):
             figA.add_trace(go.Scatter(x=x[-2:], y=[yv, yv], mode="lines+text", text=["", f"{yv:+.1f}"],
                                       textposition="bottom right", textfont=dict(size=9, color=cc),
                                       line=dict(color=cc, dash=dash_, width=2), name=nm, legendgroup=nm,
@@ -234,7 +238,7 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
                "(ganhos máx., NF mín.) a pior caso (ganhos mín., NF máx.).")
     figB = go.Figure()
     for f, pi, colr, (cmax, _) in zip(freqs, pin, colors, pairs):
-        an = rc.analyse(rows, f, att_sel, P[cmax], pi)
+        an = rc.analyse(rows, f, att_sel, P[cmax], pi, lna_bypass=lnab)
         x = [f"{i + 1}<br>{s['nome']}" for i, s in enumerate(an["stages"])]
         nb, nw, nt = an["nf_cum"]["melhor"], an["nf_cum"]["pior"], an["nf_cum"]["typ"]
         figB.add_trace(go.Scatter(x=x, y=nw, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
@@ -270,7 +274,7 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
         sts = STATES if rc.has_attenuator(rws) else [0.0]
         for col, (f, pi, lk, (cmax, cmin)) in enumerate(zip(freqs, pin, leak, pairs), start=1):
             q = P[cmax]
-            A = [rc.analyse(rws, f, s, q, pi) for s in sts]
+            A = [rc.analyse(rws, f, s, q, pi, lna_bypass=lnab) for s in sts]
             xs = sts if len(sts) > 1 else [0.0, 31.5]
             rep = (lambda v: v if len(sts) > 1 else v * 2)
             nft = rep([a["nf_tot"]["typ"] for a in A])
@@ -281,7 +285,7 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
             snb = rep([a["snr_sinal_min"]["melhor"] for a in A])
             dmx = rep([a["det"]["max"]["typ"] for a in A])
             dmn = rep([a["det"]["min"]["typ"] for a in A])
-            s2l = rep([a["det"]["min"]["min"] - lk["min"] for a in A])
+            s2l = rep([a["det"]["min"]["min"] - lk["max"] for a in A])
             mg = rep([a["critico"]["pior"] if a["critico"] else float("nan") for a in A])
             mgn = rep([a["critico"]["nome"] if a["critico"] else "—" for a in A])
             show = col == 1
@@ -324,7 +328,7 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
                     f"{a0['nf_tot']['typ']:.2f} [{a0['nf_tot']['melhor']:.2f}; {a0['nf_tot']['pior']:.2f}]",
                 "SNR sinal fraco a 0 dB típ. [pior] (dB)":
                     f"{a0['snr_sinal_min']['typ']:.1f} [{a0['snr_sinal_min']['pior']:.1f}]",
-                "Sinal fraco − fuga a 0 dB, pior (dB)": f"{a0['det']['min']['min'] - lk['min']:.1f}",
+                "Sinal fraco − fuga a 0 dB, pior (dB)": f"{a0['det']['min']['min'] - lk['max']:.1f}",
                 "IP1dB entrada a 0 dB típ. [pior] (dBm)":
                     f"{_fmt(a0['ip1']['typ'], sign=True)} [{_fmt(a0['ip1']['pior'], sign=True)}]",
                 "Andar crítico a 0 dB (margem pior, dB)":
@@ -363,7 +367,7 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
     # ------------------------------------------------------------------ tabela de andares
     with st.expander(f"Andares de «{active}» (atenuador a {att_sel:g} dB)"):
         for f, pi, (cmax, _) in zip(freqs, pin, pairs):
-            an = rc.analyse(rows, f, att_sel, P[cmax], pi)
+            an = rc.analyse(rows, f, att_sel, P[cmax], pi, lna_bypass=lnab)
             st.markdown(f"*{f:g} GHz*")
             tb = []
             for i, s in enumerate(an["stages"]):

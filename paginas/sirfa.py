@@ -19,6 +19,7 @@ from plotly.subplots import make_subplots
 import sirfa_model as m
 import tx_freq as txf
 import rx_chain_ui as rxui
+import rx_agc_ui as rxagc
 
 COLOR_F1 = "#1f4e9c"   # azul, como no gráfico do projeto
 COLOR_F2 = "#c0392b"   # vermelho
@@ -219,8 +220,8 @@ c[2].metric("Excesso de gama no detetor",
             help=f"{f1:g} GHz / {f2:g} GHz — gama exigida menos a gama do AD8318")
 c[3].metric("Verificações fora do limite", f"{n_bad} de {len(chk)}")
 
-tab_graf, tab_freq, tab_rxc, tab_tx, tab_orc, tab_ver, tab_ar, tab_par = st.tabs(
-    ["Gráfico", "Resposta TX (4–8 GHz)", "Cadeia RX (ruído)", "Ajuste TX → RX", "Balanço", "Verificações", "Ligação pelo ar",
+tab_graf, tab_freq, tab_rxagc, tab_rxc, tab_tx, tab_orc, tab_ver, tab_ar, tab_par = st.tabs(
+    ["Gráfico", "Resposta TX (4–8 GHz)", "Resposta RX (AGC)", "Cadeia RX (ruído)", "Ajuste TX → RX", "Balanço", "Verificações", "Ligação pelo ar",
      "Pressupostos"]
 )
 
@@ -608,6 +609,9 @@ with tab_freq:
 # ---------------------------------------------------------------------------
 # Cadeia RX configurável — NF (Friis) e P1dB em cascata
 # ---------------------------------------------------------------------------
+with tab_rxagc:
+    rxagc.render(P, res, m.CORNERS)
+
 with tab_rxc:
     rxui.render(P, res, m.CORNERS, corner_label)
 

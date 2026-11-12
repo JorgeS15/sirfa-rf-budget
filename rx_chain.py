@@ -52,6 +52,13 @@ BLOCOS = {
                  "de P1dB e máx. de NF = tabelas 1–3 (25 °C, 5 V, 65 mA). Ganho máx., NF mín. e P1dB máx. "
                  "não especificados → banda colapsa no típico.",
     },
+    "HMC8410 com bypass (2× ADRF5019)": {
+        "tipo": "amp_bypass",
+        "fonte": "Expande-se em três andares: ADRF5019 à entrada, HMC8410 (ligado) ou caminho direto (bypass, "
+                 "0 dB), ADRF5019 à saída. Ligado: RFC↔RF1 nos dois switches; bypass: RFC↔RF2 (.s3p a 25 °C). "
+                 "O estado (ligado/bypass) é escolhido pelo AGC ou à mão. A fuga pelo caminho desligado "
+                 "(isolamento ≥ 45 dB) não entra.",
+    },
     "HMC425A (atenuador)": {
         "tipo": "att",
         "fonte": "HMC425A: perda típica = gráfico «Insertion Loss» digitalizado (+25 °C); perda máx. = tabela "
@@ -95,6 +102,26 @@ BLOCOS = {
     "Genérico": {"tipo": "gen", "fonte": "Valores escritos na tabela (só típico; NF vazio = passivo, NF = perda)."},
 }
 TIPOS = list(BLOCOS)
+_INTERNOS = {"ADRF5019 — RF2", "Caminho direto (bypass)"}   # só usados na expansão do bloco com bypass
+
+
+def has_lna_bypass(rows: list[dict]) -> bool:
+    return any(r["Bloco"] == "HMC8410 com bypass (2× ADRF5019)" for r in rows)
+
+
+def expand(rows: list[dict], lna_bypass: bool = False) -> list[dict]:
+    """Substitui cada bloco «HMC8410 com bypass» pelos seus três andares."""
+    out = []
+    for r in rows:
+        if r["Bloco"] != "HMC8410 com bypass (2× ADRF5019)":
+            out.append(r)
+            continue
+        nm = r.get("Etiqueta") or "LNA 2"
+        sw = "ADRF5019 — RF2" if lna_bypass else "ADRF5019 — RF1"
+        mid = ({"Bloco": "Caminho direto (bypass)", "Etiqueta": f"{nm} (bypass)"} if lna_bypass
+               else {"Bloco": "HMC8410 (LNA)", "Etiqueta": nm})
+        out += [{"Bloco": sw, "Etiqueta": f"SW {nm} ent."}, mid, {"Bloco": sw, "Etiqueta": f"SW {nm} saí."}]
+    return out
 
 
 def _hmc8410_table(f: float) -> dict:
@@ -147,6 +174,10 @@ def stage(row: dict, f: float, att_state: float, p: dict) -> dict:
         out = _passive(il_t + a, il_m + a + e, max(il_t + a - e, 0.0), ip1=23.0)
     elif t == "ADRF5019 — filtro/bypass":
         out = _passive(_curve("sw_rf2_il_dB" if bypass else "sw_rf1_il_dB", f), ip1=39.0)
+    elif t == "ADRF5019 — RF2":
+        out = _passive(_curve("sw_rf2_il_dB", f), ip1=39.0)
+    elif t == "Caminho direto (bypass)":
+        out = _passive(0.0)
     elif t == "ADRF5019 — RF1":
         out = _passive(_curve("sw_rf1_il_dB", f), ip1=39.0)
     elif t == "Filtro RX (HFCN-3800+ + LFCW-8700+)":
@@ -225,12 +256,14 @@ NF_SETS = {"typ": ("typ", "typ"), "melhor": ("max", "min"), "pior": ("min", "max
 IP_SETS = {"typ": ("typ", "typ"), "melhor": ("min", "max"), "pior": ("max", "min")}
 
 
-def analyse(rows: list[dict], f: float, att_state: float, p: dict, p_in: dict[str, float]) -> dict:
+def analyse(rows: list[dict], f: float, att_state: float, p: dict, p_in: dict[str, float],
+            lna_bypass: bool = False) -> dict:
     """Analisa a cadeia a uma frequência.
 
     p_in = {"max": sinal mais forte na antena (dBm), "min": sinal mais fraco (dBm)}.
     Devolve os andares, níveis por nó (típ./mín./máx.), NF acumulada (típ./melhor/pior),
     P1dB da cascata, margens de compressão com o sinal mais forte, ruído e SNR no detetor."""
+    rows = expand(rows, lna_bypass)
     st_ = [stage(r, f, att_state, p) for r in rows]
     G = {k: [s["G"][k] for s in st_] for k in ("typ", "min", "max")}
     cum = {k: list(np.cumsum(G[k])) for k in G}
@@ -292,7 +325,14 @@ _FILTRO = [_r("ADRF5019 — filtro/bypass", "Switch 1"), _r("Filtro RX (HFCN-380
            _r("ADRF5019 — filtro/bypass", "Switch 2")]
 _DET = [_r("ADRF5019 — RF1", "Switch det.")]
 
+CONFIG_VERSION = 2
 DEFAULT_CONFIGS = {
+    "2 LNA (LNA 2 com bypass) → 2 ATT": _ENTRADA + [_r("HMC8410 (LNA)", "LNA 1"),
+                                                   _r("HMC8410 com bypass (2× ADRF5019)", "LNA 2"),
+                                                   _r("HMC425A (atenuador)", "ATT 1"),
+                                                   _r("HMC425A (atenuador)", "ATT 2"),
+                                                   _r("FPC06152 — linha principal", "Acoplador")]
+    + _FILTRO + _DET,
     "Atual — 1 LNA, atenuador no fim": _ENTRADA + [_r("HMC8410 (LNA)", "LNA 1"),
                                                   _r("FPC06152 — linha principal", "Acoplador")]
     + _FILTRO + [_r("HMC425A (atenuador)", "Atenuador")] + _DET,
@@ -315,7 +355,12 @@ def load_configs() -> dict[str, list[dict]]:
         with open(CONFIG_FILE, encoding="utf-8") as fh:
             data = json.load(fh)
         if isinstance(data, dict) and data:
-            return {k: v for k, v in data.items() if isinstance(v, list)}
+            cfgs = {k: v for k, v in data.items() if isinstance(v, list)}
+            if data.get("_versao", 1) < CONFIG_VERSION:      # acrescenta exemplos novos, sem mexer nos teus
+                for k, v in DEFAULT_CONFIGS.items():
+                    cfgs.setdefault(k, json.loads(json.dumps(v)))
+            if cfgs:
+                return cfgs
     except (OSError, ValueError):
         pass
     return json.loads(json.dumps(DEFAULT_CONFIGS))
@@ -324,7 +369,7 @@ def load_configs() -> dict[str, list[dict]]:
 def save_configs(cfgs: dict[str, list[dict]]) -> str | None:
     try:
         with open(CONFIG_FILE, "w", encoding="utf-8") as fh:
-            json.dump(cfgs, fh, ensure_ascii=False, indent=1)
+            json.dump({"_versao": CONFIG_VERSION, **cfgs}, fh, ensure_ascii=False, indent=1)
         return None
     except OSError as e:
         return str(e)
@@ -334,7 +379,7 @@ def clean_rows(rows: list[dict]) -> list[dict]:
     out = []
     for r in rows:
         b = r.get("Bloco")
-        if not b or b not in BLOCOS:
+        if not b or b not in BLOCOS or b in _INTERNOS:
             continue
         rr = {"Bloco": b, "Etiqueta": (r.get("Etiqueta") or "").strip()}
         for k in ("G (dB)", "NF (dB)", "OP1dB (dBm)"):
@@ -342,3 +387,84 @@ def clean_rows(rows: list[dict]) -> list[dict]:
             rr[k] = None if v is None or (isinstance(v, float) and math.isnan(v)) else float(v)
         out.append(rr)
     return out
+
+
+# ---------------------------------------------------------------------------
+# AGC em função da potência na antena (os ganhos não dependem de Pin → pré-cálculo)
+# ---------------------------------------------------------------------------
+ATT_STATES = [i * 0.5 for i in range(64)]
+
+
+def precompute_states(rows: list[dict], f: float, p: dict) -> list[dict]:
+    """Analisa a cadeia uma vez por combinação (estado dos atenuadores, LNA com bypass ligado/bypass).
+
+    Como tudo é linear em Pin, guarda-se o necessário para obter qualquer Pin por soma:
+    nível no detetor = Pin + G; margem de compressão = margem(Pin = 0 dBm) − Pin; SNR = Pin − kT0B − NF."""
+    lna_opts = [False, True] if has_lna_bypass(rows) else [False]
+    att_opts = ATT_STATES if has_attenuator(rows) else [0.0]
+    n_att = sum(1 for r in rows if r["Bloco"] == "HMC425A (atenuador)")
+    out = []
+    for byp in lna_opts:
+        for a in att_opts:
+            an = analyse(rows, f, a, p, {"max": 0.0, "min": 0.0}, lna_bypass=byp)
+            cr = an["critico"]
+            out.append({"att": a, "att_total": a * n_att, "lna_bypass": byp,
+                        "g": an["g_tot"], "nf": an["nf_tot"], "ktb": an["ktb"],
+                        "marg0": cr["pior"] if cr else INF, "marg0_typ": min((m["typ"] for m in an["margens"]),
+                                                                            default=INF),
+                        "critico": cr["nome"] if cr else "—"})
+    return out
+
+
+def agc_vs_pin(cands: list[dict], pins, target: float, det_min: float, det_max: float,
+               tol: float = 0.5, manual: tuple[float, bool] | None = None, regra: str = "prioridade",
+               backoff: float = 0.0) -> list[dict]:
+    """Escolhe, para cada Pin, o estado dos atenuadores (um só controlo) e do LNA com bypass.
+
+    Uma combinação «cumpre» se o detetor fica a ±tol do alvo (valores típicos) e a margem de compressão no
+    pior caso é ≥ backoff. Entre as que cumprem:
+      regra = "prioridade": LNA ligado sempre que possível; depois a menor atenuação (comutação única,
+              o LNA passa a bypass quando a margem deixa de chegar);
+      regra = "nf": a de menor NF típica; empate → menor atenuação total.
+    Se nenhuma cumprir, a que viola menos (compressão, gama do detetor, distância ao alvo).
+    manual = (estado, bypass) fixa os controlos (AGC desligado)."""
+    res = []
+    for pin in pins:
+        best, best_key = None, None
+        pool = cands if manual is None else [c for c in cands
+                                             if c["att"] == manual[0] and c["lna_bypass"] == manual[1]] or cands[:1]
+        for c in pool:
+            det = pin + c["g"]["typ"]
+            err = abs(det - target)
+            marg = c["marg0"] - pin
+            comp = marg < backoff
+            out_rng = det > det_max or det < det_min
+            feasible = (not comp) and err <= tol + 1e-9
+            pref = (int(c["lna_bypass"]), c["att_total"]) if regra == "prioridade" \
+                else (round(c["nf"]["typ"], 2), c["att_total"])
+            key = (0 if feasible else 1, 1 if comp else 0, 1 if out_rng else 0,
+                   0.0 if feasible else round(err, 3)) + pref
+            if best_key is None or key < best_key:
+                best, best_key = c, key
+        c = best
+        det = {k: pin + c["g"][k] for k in ("typ", "min", "max")}
+        noise = {"typ": c["ktb"] + c["nf"]["typ"] + c["g"]["typ"],
+                 "pior": c["ktb"] + c["nf"]["pior"] + c["g"]["min"]}
+        marg = c["marg0"] - pin
+        estado = "OK"
+        if marg < 0:
+            estado = "compressão (pior caso)"
+        elif marg < backoff:
+            estado = "margem de compressão abaixo do pedido"
+        elif det["typ"] > det_max:
+            estado = "acima da gama do detetor"
+        elif det["typ"] < det_min:
+            estado = "abaixo da gama do detetor"
+        elif abs(det["typ"] - target) > tol + 1e-9:
+            estado = "OK — fora do alvo, no limite de ganho/atenuação"
+        res.append({"pin": pin, "att": c["att"], "att_total": c["att_total"], "lna_bypass": c["lna_bypass"],
+                    "codigo": int(round(c["att"] / 0.5)), "det": det, "erro": det["typ"] - target,
+                    "nf": c["nf"], "snr": {"typ": pin - c["ktb"] - c["nf"]["typ"],
+                                           "pior": pin - c["ktb"] - c["nf"]["pior"]},
+                    "ruido": noise, "margem": marg, "critico": c["critico"], "estado": estado})
+    return res
