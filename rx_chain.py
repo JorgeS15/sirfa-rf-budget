@@ -341,8 +341,13 @@ _FILTRO = [_r("ADRF5019 — filtro/bypass", "Switch 1"), _r("Filtro RX (HFCN-380
            _r("ADRF5019 — filtro/bypass", "Switch 2")]
 _DET = [_r("ADRF5019 — RF1", "Switch det.")]
 
-CONFIG_VERSION = 3
+CONFIG_VERSION = 4
 DEFAULT_CONFIGS = {
+    "1 LNA → 2 ATT": _ENTRADA + [_r("HMC8410 (LNA)", "LNA 1"),
+                                _r("HMC425A (atenuador)", "ATT 1"),
+                                _r("HMC425A (atenuador)", "ATT 2"),
+                                _r("PDR06390 (divisor resistivo)", "Divisor")]
+    + _FILTRO + _DET,
     "2 LNA (LNA 2 com bypass) → 2 ATT": _ENTRADA + [_r("HMC8410 (LNA)", "LNA 1"),
                                                    _r("HMC8410 com bypass (2× ADRF5019)", "LNA 2"),
                                                    _r("HMC425A (atenuador)", "ATT 1"),
