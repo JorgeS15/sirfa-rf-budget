@@ -90,6 +90,14 @@ BLOCOS = {
                  "não se distingue de 0 dB → usa-se 0,3 dB (banda colapsa). Sem especificação de "
                  "compressão (25 W CW) → linear.",
     },
+    "PDR06390 (divisor resistivo)": {
+        "tipo": "pas",
+        "fonte": "PDR06390 (Knowles/DLI), divisor resistivo DC–20 GHz. Típico = 6 dB (indicado pelo Jorge; "
+                 "divisor resistivo ideal de 2 vias = 6,02 dB). Mín. = curva «Typical Measured Performance» "
+                 "digitalizada (≈ 5,7 dB a 4 GHz, 5,9 dB a 8 GHz). Máx. = 6,02 + 1,0 dB («excess insertion "
+                 "loss» 1,0 dB típ.; a tabela diz que é estimada por simulação, especificação final TBD). "
+                 "Sem especificação de compressão → linear. NF = perda (passivo resistivo a T0).",
+    },
     "FPC06152 — porta acoplada": {
         "tipo": "pas",
         "fonte": "FPC06152: acoplamento típico = gráfico «Coupling» digitalizado; banda 20–22 dB (tabela). "
@@ -122,6 +130,11 @@ def expand(rows: list[dict], lna_bypass: bool = False) -> list[dict]:
                else {"Bloco": "HMC8410 (LNA)", "Etiqueta": nm})
         out += [{"Bloco": sw, "Etiqueta": f"SW {nm} ent."}, mid, {"Bloco": sw, "Etiqueta": f"SW {nm} saí."}]
     return out
+
+
+# PDR06390: curva «Typical Measured Performance» (S21) digitalizada da pág. 1 do datasheet (300 dpi)
+_PDR_F = [3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
+_PDR_IL = [5.70, 5.68, 5.64, 5.68, 5.80, 5.89, 5.87]
 
 
 def _hmc8410_table(f: float) -> dict:
@@ -197,6 +210,9 @@ def stage(row: dict, f: float, att_state: float, p: dict) -> dict:
             out = _passive(hpf + lpf, max(hmax, hpf) + max(2.3, lpf))
     elif t == "FPC06152 — linha principal":
         out = _passive(0.3)
+    elif t == "PDR06390 (divisor resistivo)":
+        curva = float(np.interp(f, _PDR_F, _PDR_IL))
+        out = _passive(6.0, 6.02 + 1.0, min(curva, 6.0))
     elif t == "FPC06152 — porta acoplada":
         c = -_curve("cpl_coupling_dB", f)
         out = _passive(c, 22.0, 20.0)
@@ -325,27 +341,27 @@ _FILTRO = [_r("ADRF5019 — filtro/bypass", "Switch 1"), _r("Filtro RX (HFCN-380
            _r("ADRF5019 — filtro/bypass", "Switch 2")]
 _DET = [_r("ADRF5019 — RF1", "Switch det.")]
 
-CONFIG_VERSION = 2
+CONFIG_VERSION = 3
 DEFAULT_CONFIGS = {
     "2 LNA (LNA 2 com bypass) → 2 ATT": _ENTRADA + [_r("HMC8410 (LNA)", "LNA 1"),
                                                    _r("HMC8410 com bypass (2× ADRF5019)", "LNA 2"),
                                                    _r("HMC425A (atenuador)", "ATT 1"),
                                                    _r("HMC425A (atenuador)", "ATT 2"),
-                                                   _r("FPC06152 — linha principal", "Acoplador")]
+                                                   _r("PDR06390 (divisor resistivo)", "Divisor")]
     + _FILTRO + _DET,
     "Atual — 1 LNA, atenuador no fim": _ENTRADA + [_r("HMC8410 (LNA)", "LNA 1"),
-                                                  _r("FPC06152 — linha principal", "Acoplador")]
+                                                  _r("PDR06390 (divisor resistivo)", "Divisor")]
     + _FILTRO + [_r("HMC425A (atenuador)", "Atenuador")] + _DET,
     "2 LNA — atenuador no fim": _ENTRADA + [_r("HMC8410 (LNA)", "LNA 1"), _r("HMC8410 (LNA)", "LNA 2"),
-                                           _r("FPC06152 — linha principal", "Acoplador")]
+                                           _r("PDR06390 (divisor resistivo)", "Divisor")]
     + _FILTRO + [_r("HMC425A (atenuador)", "Atenuador")] + _DET,
     "2 LNA — atenuador entre os LNA": _ENTRADA + [_r("HMC8410 (LNA)", "LNA 1"), _r("HMC425A (atenuador)", "Atenuador"),
                                                  _r("HMC8410 (LNA)", "LNA 2"),
-                                                 _r("FPC06152 — linha principal", "Acoplador")]
+                                                 _r("PDR06390 (divisor resistivo)", "Divisor")]
     + _FILTRO + _DET,
     "2 LNA — atenuador à entrada": _ENTRADA + [_r("HMC425A (atenuador)", "Atenuador"), _r("HMC8410 (LNA)", "LNA 1"),
                                               _r("HMC8410 (LNA)", "LNA 2"),
-                                              _r("FPC06152 — linha principal", "Acoplador")]
+                                              _r("PDR06390 (divisor resistivo)", "Divisor")]
     + _FILTRO + _DET,
 }
 
@@ -356,7 +372,14 @@ def load_configs() -> dict[str, list[dict]]:
             data = json.load(fh)
         if isinstance(data, dict) and data:
             cfgs = {k: v for k, v in data.items() if isinstance(v, list)}
-            if data.get("_versao", 1) < CONFIG_VERSION:      # acrescenta exemplos novos, sem mexer nos teus
+            ver = data.get("_versao", 1)
+            if ver < 3:      # no RX o «acoplador» é afinal o divisor resistivo PDR06390
+                for v in cfgs.values():
+                    for r in v:
+                        if r.get("Bloco") == "FPC06152 — linha principal" and \
+                                (r.get("Etiqueta") or "").lower().startswith("acoplador"):
+                            r["Bloco"], r["Etiqueta"] = "PDR06390 (divisor resistivo)", "Divisor"
+            if ver < CONFIG_VERSION:      # acrescenta exemplos novos, sem mexer nos teus
                 for k, v in DEFAULT_CONFIGS.items():
                     cfgs.setdefault(k, json.loads(json.dumps(v)))
             if cfgs:
@@ -500,3 +523,17 @@ def target_window(cands: list[dict], pins, det_min: float, det_max: float, tol: 
     if start is not None:
         out.append((float(start), float(t[-1])))
     return out
+
+
+def intersect_windows(*wins: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Interseção de várias listas de intervalos."""
+    cur = wins[0] if wins else []
+    for w in wins[1:]:
+        nxt = []
+        for a, b in cur:
+            for c, d in w:
+                lo, hi = max(a, c), min(b, d)
+                if lo <= hi + 1e-9:
+                    nxt.append((lo, hi))
+        cur = nxt
+    return cur

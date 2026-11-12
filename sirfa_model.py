@@ -66,7 +66,9 @@ PARAMS = [
     ("prot_rx", "Componentes", "Proteção de entrada RX (pad / limitador)", "dB",
      [0, 0, 0, 0], "A definir — pad de 10–20 dB em estudo"),
     ("g_rx", "Componentes", "HMC8410 RX — ganho", "dB", [19.4, 15.5, 17.1, 15.5], "Igual ao TX"),
-    ("div", "Componentes", "Divisor de potência RX", "dB", [-3, -3, -3, -3], "A definir — 3 dB ideal"),
+    ("div", "Componentes", "Divisor resistivo RX (PDR06390) — perda", "dB", [-6, -6, -6, -6],
+     "PDR06390 (Knowles/DLI), divisor resistivo: 6 dB indicado pelo Jorge. Datasheet: curva típica "
+     "≈ 5,7 dB (4 GHz) e 5,9 dB (8 GHz); «excess insertion loss» 1,0 dB típ. (simulação, final TBD)"),
     ("lpf_rx", "Componentes", "Filtro passa-banda RX — perda de inserção", "dB",
      [-0.22, -2.3, -0.77, -2.3], "Peça a definir (passa-banda com bypass). Valores do LFCW-8700+ como substituto. "
      "Em bypass a perda passa a 0 dB"),

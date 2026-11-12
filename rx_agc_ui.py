@@ -108,41 +108,70 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
         CANDS.append(cands)
         JAN.append(rc.target_window(cands, pins, q["det_min"], q["det_max"], tol=tol, backoff=backoff))
     st.markdown("**Alvo no detetor**")
+    COMUM = rc.intersect_windows(*JAN)
     a1, a2, a3 = st.columns([2.4, 1.3, 1.3])
     alvo_modo = a1.radio(
-        "Como escolher o alvo", ["Topo da janela sem saturação", "Centro da janela sem saturação", "Meio da gama do AD8318", "Manual"],
+        "Como escolher o alvo",
+        ["Igual em todas as frequências — topo da janela comum", "Topo da janela (por frequência)",
+         "Centro da janela (por frequência)", "Meio da gama do AD8318", "Manual"],
         key="agc_rx_alvo_modo",
         help="Janela sem saturação = alvos para os quais, em todo o intervalo de Pin escolhido, existe sempre "
              f"um estado que põe o detetor a ±{tol:g} dB do alvo sem compressão: o detetor fica plano e os "
-             "atenuadores nunca ficam presos em 0 ou 31,5 dB. O topo da janela é o alvo mais alto possível: "
-             "menos atenuação (menor NF) e sinal mais acima da fuga pelo switch e do ruído.")
-    targets = []
+             "atenuadores nunca ficam presos em 0 ou 31,5 dB. Janela comum = interseção das janelas das "
+             "frequências (o mesmo alvo serve em todas). O topo é o alvo mais alto possível: menos atenuação "
+             "(menor NF) e sinal mais acima da fuga pelo switch e do ruído.")
+
+    def _topo(jan):
+        if not jan:
+            return None
+        lo, hi = max(jan, key=lambda ab: ab[1] - ab[0])
+        t = math.floor(hi * 2 + 1e-9) / 2
+        return t if t >= lo - 1e-9 else round((lo + hi) / 2, 2)
+
+    def _centro(jan):
+        if not jan:
+            return None
+        lo, hi = max(jan, key=lambda ab: ab[1] - ab[0])
+        return math.floor(((lo + hi) / 2) * 2) / 2
+
+    igual_manual = False
+    if alvo_modo == "Manual":
+        igual_manual = a1.checkbox("Mesmo alvo em todas as frequências", value=True, key="agc_rx_alvo_igual")
+    t_comum = _topo(COMUM)
+    targets, sem_janela = [], []
     for k, (q, jan, col_w, f) in enumerate(zip(Q, JAN, (a2, a3), freqs)):
         mid = (q["det_min"] + q["det_max"]) / 2
-        if jan:
-            lo, hi = max(jan, key=lambda ab: ab[1] - ab[0])
-            centro = math.floor(((lo + hi) / 2) * 2) / 2
-            topo = math.floor(hi * 2 + 1e-9) / 2
-            if topo < lo:
-                topo = round((lo + hi), 1) / 2
-        else:
-            centro = topo = None
-        if alvo_modo == "Manual":
-            t = col_w.number_input(f"Alvo a {f:g} GHz (dBm)", float(q["det_min"]), float(q["det_max"]),
-                                   float(centro if centro is not None else mid), 0.5, key=f"agc_rx_alvo_{k}")
-        elif alvo_modo.startswith("Centro") and centro is not None:
-            t = centro
-        elif alvo_modo.startswith("Topo") and topo is not None:
-            t = topo
+        if alvo_modo.startswith("Igual"):
+            t = t_comum if t_comum is not None else mid
+            if t_comum is None:
+                sem_janela.append(f)
+        elif alvo_modo.startswith("Topo") or alvo_modo.startswith("Centro"):
+            t = (_topo if alvo_modo.startswith("Topo") else _centro)(jan)
+            if t is None:
+                t = mid
+                sem_janela.append(f)
+        elif alvo_modo == "Manual":
+            dflt = t_comum if t_comum is not None else (_topo(jan) or mid)
+            if igual_manual and k > 0:
+                t = targets[0]
+            else:
+                lbl = "Alvo (dBm)" if igual_manual else f"Alvo a {f:g} GHz (dBm)"
+                t = col_w.number_input(lbl, -80.0, 20.0, float(dflt), 0.5, key=f"agc_rx_alvo_{k}_{igual_manual}")
         else:
             t = mid
         targets.append(t)
-        jtxt = ("; ".join(f"{a:+.1f} a {b:+.1f}" for a, b in jan) + " dBm") if jan else "nenhuma"
-        if alvo_modo != "Manual":
+        jtxt = ("; ".join(f"{a_:+.1f} a {b_:+.1f}" for a_, b_ in jan) + " dBm") if jan else "nenhuma"
+        if alvo_modo != "Manual" or (igual_manual and k > 0):
             col_w.metric(f"Alvo a {f:g} GHz", f"{t:+.1f} dBm")
         col_w.caption(f"Janela sem saturação: {jtxt}")
-        if (alvo_modo.startswith("Centro") or alvo_modo.startswith("Topo")) and centro is None:
-            col_w.warning("Não há janela para este intervalo de Pin: usado o meio da gama do AD8318.")
+        if not (q["det_min"] <= t <= q["det_max"]):
+            col_w.warning(f"Alvo fora da gama do AD8318 a {f:g} GHz ({q['det_min']:g} a {q['det_max']:+g} dBm).")
+    ctxt = ("; ".join(f"{a_:+.1f} a {b_:+.1f}" for a_, b_ in COMUM) + " dBm") if COMUM else "nenhuma"
+    a1.caption(f"Janela comum às frequências: {ctxt}")
+    if sem_janela:
+        st.warning("Sem janela " + ("comum" if alvo_modo.startswith("Igual") else
+                                    "a " + ", ".join(f"{f:g} GHz" for f in sem_janela))
+                   + ": usado o meio da gama do AD8318.")
     if any(not j for j in JAN):
         st.info("Sem janela numa das frequências: a gama de Pin escolhida é mais larga do que a gama de ganho "
                 "que a cadeia consegue cobrir (atenuadores + LNA com bypass) sem sair da gama do AD8318 ou "
