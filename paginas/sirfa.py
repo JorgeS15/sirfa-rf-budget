@@ -86,7 +86,8 @@ with st.sidebar:
     st.divider()
     st.subheader("Amplificador RX")
     amp_rx_sel = st.radio(
-        "Amplificador da cadeia RX", list(rc.AMP_RX), index=0, key="amp_rx_global",
+        "Amplificador da cadeia RX", list(rc.AMP_RX), index=list(rc.AMP_RX.values()).index("PMA3-14LN+"),
+        key="amp_rx_global",
         help="Aplica-se a toda a cadeia RX: gráficos, balanço, verificações e AGC (ganho, NF e P1dB da "
              "linha «Amplificador RX» dos pressupostos) e aos blocos «HMC8410» das configurações dos "
              "separadores «Cadeia RX (ruído)» e «Resposta RX (AGC)». O TX continua com o HMC8410.")
