@@ -12,7 +12,7 @@ from sirfa import componentes as cp
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FICHEIRO = os.path.join(AQUI, "presets.json")
 FICHEIRO_ANTIGO = os.path.join(AQUI, "configs_rx.json")
-VERSAO = 1
+VERSAO = 2
 COLUNAS = ["Bloco", "Etiqueta", "G (dB)", "NF (dB)", "OP1dB (dBm)"]
 
 
@@ -23,35 +23,30 @@ def b(bloco: str, etiqueta: str = "", g=None, nf=None, op1=None) -> dict:
 ESD = b("Proteção ESD", "ESD", 0.0)
 BT = lambda n: b("Bias-tee", f"Bias-tee {n}", 0.0)   # noqa: E731
 
+TX_PRINCIPAL = "TX principal"
 TX_PRESETS = {
-    "v29 — ADF4372 → balun → ATT → HMC8410 → filtro comutado → acoplador": [
+    TX_PRINCIPAL: [
         b("ADF4372", "ADF4372"), b("NCR2-113+", "Balun"), b("HMC425A", "ATT TX"), BT("ent."),
         b("HMC8410", "Amplificador TX"), BT("saí."), b("Filtro comutado", "Filtro TX"),
         b("FPC06152", "Acoplador"), b("Proteção ESD", "ESD TX", 0.0)],
 }
 
+# RX: amplificador sempre o PMA3-14LN+ (decisão do Jorge, 13/11/2026)
 RX_PRESETS = {
-    "v29 — 2× HMC8410 → divisor → ATT → filtro comutado": [
-        ESD, BT("1 ent."), b("HMC8410", "LNA 1"), BT("1 saí."), BT("2 ent."), b("HMC8410", "LNA 2"),
-        BT("2 saí."), b("PDR06390", "Divisor"), b("HMC425A", "ATT"), b("Filtro comutado", "Filtro RX")],
-    "1× PMA3-14LN+ → ATT → ATT": [
-        ESD, b("PMA3-14LN+", "LNA"), b("PDR06390", "Divisor"), b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"),
+    "LNA → ATT → ATT": [
+        ESD, b("PMA3-14LN+", "LNA"), b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"),
         b("Filtro comutado", "Filtro RX")],
-    "PMA3-14LN+ → ATT → PMA3-14LN+ → ATT": [
-        ESD, b("PMA3-14LN+", "LNA 1"), b("PDR06390", "Divisor"), b("HMC425A", "ATT 1"),
-        b("PMA3-14LN+", "LNA 2"), b("HMC425A", "ATT 2"), b("Filtro comutado", "Filtro RX")],
-    "2× PMA3-14LN+ com divisor no meio → 2 ATT": [
+    "LNA → divisor → LNA → ATT → ATT": [
         ESD, b("PMA3-14LN+", "LNA 1"), b("PDR06390", "Divisor"), b("PMA3-14LN+", "LNA 2"),
         b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"), b("Filtro comutado", "Filtro RX")],
-    "PMA3-14LN+ → 2 ATT, LNA 2 com bypass": [
-        ESD, b("PMA3-14LN+", "LNA 1"), b("PMA3-14LN+ com bypass", "LNA 2"), b("PDR06390", "Divisor"),
-        b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"), b("Filtro comutado", "Filtro RX")],
-    "Passa-alto antes do LNA: HFCN → PMA → ATT → PMA → ATT → LFCW": [
-        ESD, b("HFCN-3800+", "Passa-alto"), b("PMA3-14LN+", "LNA 1"), b("PDR06390", "Divisor"),
-        b("HMC425A", "ATT 1"), b("PMA3-14LN+", "LNA 2"), b("HMC425A", "ATT 2"), b("LFCW-8700+", "Passa-baixo")],
+    "LNA → ATT → LNA → ATT": [
+        ESD, b("PMA3-14LN+", "LNA 1"), b("HMC425A", "ATT 1"), b("PMA3-14LN+", "LNA 2"),
+        b("HMC425A", "ATT 2"), b("Filtro comutado", "Filtro RX")],
 }
-TX_ATIVO = next(iter(TX_PRESETS))
-RX_ATIVO = "v29 — 2× HMC8410 → divisor → ATT → filtro comutado"
+TX_ATIVO = TX_PRINCIPAL
+RX_ATIVO = next(iter(RX_PRESETS))
+# Nomes dos exemplos de versões anteriores: não são recarregados do presets.json
+_RETIRADOS = ("v29 — ", "1× PMA3-14LN+", "PMA3-14LN+ → ", "2× PMA3-14LN+", "Passa-alto antes do LNA")
 
 # Conversão dos nomes de blocos das versões anteriores (configs_rx.json)
 _ANTIGOS = {
@@ -106,6 +101,13 @@ def limpar(linhas: list[dict], permitidos: list[str]) -> list[dict]:
     return out
 
 
+def _valido(linhas: list[dict], lado: str) -> bool:
+    """Só blocos permitidos nesse lado (ex.: uma cadeia RX antiga com HMC8410 é posta de parte inteira,
+    em vez de lhe tirar os amplificadores sem avisar)."""
+    perm = cp.PECAS_TX if lado == "tx" else cp.PECAS_RX
+    return all(r.get("Bloco") in perm for r in linhas if r.get("Bloco"))
+
+
 def padrao() -> dict:
     return {"tx": copy.deepcopy(TX_PRESETS), "rx": copy.deepcopy(RX_PRESETS)}
 
@@ -118,7 +120,7 @@ def carregar() -> dict:
             g = json.load(fh)
         for lado in ("tx", "rx"):
             for k, v in (g.get(lado) or {}).items():
-                if isinstance(v, list):
+                if isinstance(v, list) and not k.startswith(_RETIRADOS) and _valido(v, lado):
                     dados[lado][k] = limpar(v, cp.PECAS_TX if lado == "tx" else cp.PECAS_RX)
     except (OSError, ValueError):
         try:
@@ -126,7 +128,9 @@ def carregar() -> dict:
                 g = json.load(fh)
             for k, v in g.items():
                 if isinstance(v, list) and k not in dados["rx"]:
-                    dados["rx"][f"{k} (versão anterior)"] = converter_antigo(v)
+                    c = converter_antigo(v)
+                    if _valido(c, "rx"):
+                        dados["rx"][f"{k} (versão anterior)"] = c
         except (OSError, ValueError):
             pass
     return dados

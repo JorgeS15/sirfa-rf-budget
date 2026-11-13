@@ -202,8 +202,9 @@ PECAS: dict[str, Peca] = {
         "ADRF5019 → PMA3-14LN+ (a amplificar) ou caminho direto (bypass) → ADRF5019. O AGC RX decide."),
 }
 PECAS_TX = list(PECAS)
-PECAS_RX = [k for k in PECAS if k != "ADF4372"]
-GRUPOS_LNA = {"HMC8410 com bypass": "HMC8410", "PMA3-14LN+ com bypass": "PMA3-14LN+"}
+# RX: amplificador sempre o PMA3-14LN+ (o HMC8410 fica só no TX)
+PECAS_RX = [k for k in PECAS if k not in ("ADF4372", "HMC8410", "HMC8410 com bypass")]
+GRUPOS_LNA = {"HMC8410 com bypass": "HMC8410", "PMA3-14LN+ com bypass": "PMA3-14LN+"}   # o 1.º só para cadeias antigas
 
 
 def adf4372(f, nivel: float, suave: bool = True) -> dict:
