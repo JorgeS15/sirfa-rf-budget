@@ -50,7 +50,8 @@ from ui import barra_lateral  # noqa: E402
 barra_lateral.render()
 
 paginas = [
-    st.Page("paginas/diagrama.py", title="Diagrama de blocos", default=True),
+    st.Page("paginas/inicio.py", title="Início", default=True),
+    st.Page("paginas/diagrama.py", title="Diagrama de blocos"),
     st.Page("paginas/balanco.py", title="Balanço"),
     st.Page("paginas/resposta_tx.py", title="Resposta TX"),
     st.Page("paginas/agc_rx.py", title="AGC RX"),

@@ -8,6 +8,7 @@ as fontes de cada número e as fórmulas estão na página «Fontes e fórmulas�
 
 | Página | O que mostra |
 |---|---|
+| Início | Contexto do projeto e como usar a ferramenta |
 | Diagrama de blocos | Diagrama TX/RX (estilo v29) e editor das cadeias, com presets guardáveis |
 | Balanço | Potência em cada interface (TX no ponto de operação; RX com sinal forte e fraco) |
 | Resposta TX | Resposta 4–8 GHz da cadeia TX, AGC TX e detetor TX (porta acoplada) |
