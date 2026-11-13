@@ -88,7 +88,7 @@ def agc_rx(cands: list[dict], pins, alvo: float, det_min: float, det_max: float,
 
 def janela_alvo(cands, pins, det_min, det_max, tol=0.5, margem_min=0.0, passo=0.05) -> list[tuple]:
     """Alvos (dBm) para os quais o AGC acerta (±tol) em TODOS os Pin, sem compressão, dentro da gama do
-    detetor. Com um alvo na janela o detetor fica plano e os atenuadores nunca saturam."""
+    detetor (a própria leitura, não só o alvo). Com um alvo na janela o detetor fica plano e os atenuadores nunca saturam."""
     t = np.arange(det_min, det_max + passo / 2, passo)
     ok = np.ones_like(t, dtype=bool)
     g = np.array([c["g"]["typ"] for c in cands])
@@ -97,7 +97,9 @@ def janela_alvo(cands, pins, det_min, det_max, tol=0.5, margem_min=0.0, passo=0.
         sel = (m0 - pin) >= margem_min
         if not sel.any():
             return []
-        ok &= (np.abs((pin + g[sel])[:, None] - t[None, :]) <= tol + 1e-9).any(axis=0)
+        d = pin + g[sel]
+        d = d[(d >= det_min - 1e-9) & (d <= det_max + 1e-9)]      # a leitura tem de estar na gama do AD8318
+        ok &= (np.abs(d[:, None] - t[None, :]) <= tol + 1e-9).any(axis=0)
         if not ok.any():
             return []
     out, ini = [], None

@@ -31,22 +31,23 @@ TX_PRESETS = {
         b("FPC06152", "Acoplador"), b("Proteção ESD", "ESD TX", 0.0)],
 }
 
-# RX: amplificador sempre o PMA3-14LN+ (decisão do Jorge, 13/11/2026)
+# RX: amplificador sempre o PMA3-14LN+ e o divisor PDR06390 sempre logo a seguir ao 1.º LNA
+# (a 2.ª saída do divisor, RX_OUT, é só monitorização). Decisões do Jorge, 13/11/2026.
 RX_PRESETS = {
-    "LNA → ATT → ATT": [
-        ESD, b("PMA3-14LN+", "LNA"), b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"),
+    "LNA → divisor → ATT → ATT": [
+        ESD, b("PMA3-14LN+", "LNA"), b("PDR06390", "Divisor"), b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"),
         b("Filtro comutado", "Filtro RX")],
     "LNA → divisor → LNA → ATT → ATT": [
         ESD, b("PMA3-14LN+", "LNA 1"), b("PDR06390", "Divisor"), b("PMA3-14LN+", "LNA 2"),
         b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"), b("Filtro comutado", "Filtro RX")],
-    "LNA → ATT → LNA → ATT": [
-        ESD, b("PMA3-14LN+", "LNA 1"), b("HMC425A", "ATT 1"), b("PMA3-14LN+", "LNA 2"),
-        b("HMC425A", "ATT 2"), b("Filtro comutado", "Filtro RX")],
+    "LNA → divisor → ATT → LNA → ATT": [
+        ESD, b("PMA3-14LN+", "LNA 1"), b("PDR06390", "Divisor"), b("HMC425A", "ATT 1"),
+        b("PMA3-14LN+", "LNA 2"), b("HMC425A", "ATT 2"), b("Filtro comutado", "Filtro RX")],
 }
 TX_ATIVO = TX_PRINCIPAL
 RX_ATIVO = next(iter(RX_PRESETS))
 # Nomes dos exemplos de versões anteriores: não são recarregados do presets.json
-_RETIRADOS = ("v29 — ", "1× PMA3-14LN+", "PMA3-14LN+ → ", "2× PMA3-14LN+", "Passa-alto antes do LNA")
+_RETIRADOS = ("v29 — ", "LNA → ATT → ATT", "LNA → ATT → LNA → ATT", "1× PMA3-14LN+", "PMA3-14LN+ → ", "2× PMA3-14LN+", "Passa-alto antes do LNA")
 
 # Conversão dos nomes de blocos das versões anteriores (configs_rx.json)
 _ANTIGOS = {
