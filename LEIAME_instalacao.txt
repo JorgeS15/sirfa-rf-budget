@@ -8,7 +8,7 @@ RF BUDGET SIRFA - PREPARAR UM PC NOVO (Windows)
        python --version
 
 2. COPIAR A PASTA rf_budget
-   Tem de ter: app.py, sirfa_model.py, requirements.txt, paginas\ e docs\
+   Tem de ter: app.py, requirements.txt e as pastas sirfa\, ui\ e paginas\
    NÃO copiar a pasta .venv de outro PC (não funciona noutra máquina).
 
 3. CRIAR O AMBIENTE E INSTALAR AS BIBLIOTECAS (só na primeira vez)

@@ -1,10 +1,10 @@
 """
 Requer: numpy, pandas, scikit-rf (pip install scikit-rf) — só para regenerar os dados.
 
-Gera dados_tx/curvas_tx.csv e dados_tx/hmc425a_erro.csv (4–8 GHz, passo de 10 MHz)
+Gera sirfa/dados/curvas_tx.csv e sirfa/dados/hmc425a_erro.csv (4–8 GHz, passo de 10 MHz)
 a partir dos ficheiros da pasta Componentes/. Corre-se uma vez; a aplicação só lê os CSV.
 
-Fontes por componente (ver também FONTES em tx_freq.py):
+Fontes por componente (ver também PECAS em sirfa/componentes.py):
   ADF4372   — Fig. 13 do datasheet (curva "de-embedded"), digitalizada (página 12, 220 dpi)
   NCR2-113+ — tabela "Typical Performance Data" (perda referida a 0,60 dB de meio de banda)
   HMC425A   — Fig. "Insertion Loss" (+25 °C) e "Bit Error vs. Frequency", digitalizadas (página 2, 200 dpi)
@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-COMP = sys.argv[1] if len(sys.argv) > 1 else os.path.join(AQUI, "..", "Componentes")
+COMP = sys.argv[1] if len(sys.argv) > 1 else os.path.join(AQUI, "..", "..", "Componentes")
 DIG = sys.argv[2] if len(sys.argv) > 2 else "/tmp"     # .npy da digitalização
 F = np.round(np.arange(4.00, 8.0001, 0.01), 2)      # GHz
 

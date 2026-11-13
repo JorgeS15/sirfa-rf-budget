@@ -1,34 +1,39 @@
-"""
-Ponto de entrada da aplicação.  Executar com:  python -m streamlit run app.py
+"""SIRFA — análise da cadeia RF do leitor (balanço de potência, resposta TX, AGC RX, ruído).
 
-Páginas:
-  - SIRFA: balanço de potência da cadeia RF8AUX (docs/Balanco_Potencia_RF8AUX.xlsx)
-  - Cascata genérica: NF / IP3 / P1dB em cascata para qualquer cadeia RF/IF
+Correr:  python -m streamlit run app.py
+Estrutura:
+  sirfa/   modelo sem Streamlit (componentes, cadeia, AGC, ligação, parâmetros, presets)
+  ui/      barra lateral (parâmetros globais), editor de presets, diagrama, gráficos comuns
+  paginas/ uma página por tarefa
 """
+
+import importlib
+import os
 import sys
+import time
 from pathlib import Path
 
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+_MODULOS = ["sirfa.componentes", "sirfa.ligacao", "sirfa.parametros", "sirfa.presets", "sirfa.cadeia",
+            "sirfa.agc", "sirfa.analise", "ui.graficos", "ui.estado", "ui.diagrama", "ui.editor",
+            "ui.barra_lateral"]
+
 
 def _recarregar_modulos_alterados() -> None:
-    """Recarrega os módulos do projeto cujo ficheiro mudou desde que foram importados.
-
-    O Streamlit volta a correr as páginas a cada interação, mas não os módulos já importados; depois de
-    um `git pull` (ou de uma atualização automática na Streamlit Community Cloud) ficariam versões antigas
-    em memória. A ordem respeita as dependências (modelo → interface)."""
-    import importlib
-    import os
-    import time
-
-    for nome in ("sirfa_model", "tx_freq", "rx_chain", "rx_chain_ui", "rx_agc_ui"):
+    """Recarrega os módulos do projeto cujo ficheiro mudou desde que foram importados (o Streamlit
+    volta a correr as páginas, mas não os módulos já importados — após um git pull ficariam antigos)."""
+    for nome in _MODULOS:
         mod = sys.modules.get(nome)
         if mod is None or not getattr(mod, "__file__", None):
             continue
+        if not hasattr(mod, "_carregado_em"):
+            mod._carregado_em = time.time()      # 1.º import nesta sessão do servidor
+            continue
         try:
-            alterado = os.path.getmtime(mod.__file__) > getattr(mod, "_carregado_em", 0.0)
+            alterado = os.path.getmtime(mod.__file__) > mod._carregado_em
         except OSError:
             continue
         if alterado:
@@ -38,10 +43,20 @@ def _recarregar_modulos_alterados() -> None:
 
 _recarregar_modulos_alterados()
 
-st.set_page_config(page_title="RF Budget — SIRFA", layout="wide")
+st.set_page_config(page_title="SIRFA — cadeia RF", layout="wide", initial_sidebar_state="expanded")
 
-nav = st.navigation([
-    st.Page("paginas/sirfa.py", title="SIRFA — balanço de potência", default=True),
-    st.Page("paginas/cascata_generica.py", title="Cascata genérica (NF / IP3)"),
-])
-nav.run()
+from ui import barra_lateral  # noqa: E402
+
+barra_lateral.render()
+
+paginas = [
+    st.Page("paginas/diagrama.py", title="Diagrama de blocos", default=True),
+    st.Page("paginas/balanco.py", title="Balanço"),
+    st.Page("paginas/resposta_tx.py", title="Resposta TX"),
+    st.Page("paginas/agc_rx.py", title="AGC RX"),
+    st.Page("paginas/ruido_rx.py", title="Ruído e compressão RX"),
+    st.Page("paginas/ligacao.py", title="Ligação pelo ar"),
+    st.Page("paginas/verificacoes.py", title="Verificações"),
+    st.Page("paginas/fontes.py", title="Fontes e fórmulas"),
+]
+st.navigation(paginas, position="top").run()

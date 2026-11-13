@@ -1,0 +1,296 @@
+"""
+Biblioteca única de componentes do SIRFA.
+
+Cada peça é avaliada num vetor de frequências f (GHz) e devolve um «andar» com três valores por
+grandeza — típico, mínimo e máximo — onde mínimo/máximo vêm das especificações do datasheet. Onde o
+datasheet só dá o típico, a banda colapsa no típico. As fontes de cada número estão em PECAS[...].fonte
+e aparecem na página «Fontes e fórmulas».
+
+Convenções
+  G   ganho (dB; perdas são negativas).        G.min = pior caso (menos ganho / mais perda)
+  NF  figura de ruído (dB). Passivo a T0 = 290 K: NF = perda.
+  IP1 ponto de compressão de 1 dB referido à entrada (dBm); +inf = linear (sem especificação).
+  OP1 idem à saída (só amplificadores).
+  rl_in / rl_out  return loss (dB, positivo) para a incerteza de desadaptação; None = desconhecido.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+DADOS = os.path.join(AQUI, "dados")
+_CURVAS = pd.read_csv(os.path.join(DADOS, "curvas_tx.csv"))
+_ERRO = pd.read_csv(os.path.join(DADOS, "hmc425a_erro.csv"))
+F_CURVAS = _CURVAS["f_GHz"].values           # 4,00 … 8,00 GHz, passo de 10 MHz
+INF = float("inf")
+
+ADF_NIVEIS = [-4.0, -1.0]                     # dBm por saída RF8AUX (decisão do projeto, sem indutor shunt)
+ATT_ESTADOS = [i * 0.5 for i in range(64)]   # HMC425A: 0 a 31,5 dB em passos de 0,5 dB
+SOMA_DIF = 10 * np.log10(2)                   # soma das duas saídas diferenciais RF8AUXP/N (+3,01 dB)
+
+
+# ---------------------------------------------------------------------------
+# Auxiliares
+# ---------------------------------------------------------------------------
+def curva(col: str, f) -> np.ndarray:
+    """Coluna de curvas_tx.csv interpolada em f (fora de 4–8 GHz fica o valor da extremidade)."""
+    return np.interp(np.asarray(f, float), F_CURVAS, _CURVAS[col].values)
+
+
+def _arr(v, f) -> np.ndarray:
+    return np.broadcast_to(np.asarray(v, float), np.shape(f)).astype(float).copy()
+
+
+def _tri(typ, mn=None, mx=None, f=None) -> dict:
+    t = _arr(typ, f)
+    return {"typ": t, "min": t.copy() if mn is None else _arr(mn, f), "max": t.copy() if mx is None else _arr(mx, f)}
+
+
+def _fora_curvas(f) -> bool:
+    f = np.asarray(f, float)
+    return bool(np.any(f < F_CURVAS[0] - 1e-9) or np.any(f > F_CURVAS[-1] + 1e-9))
+
+
+@dataclass
+class Andar:
+    nome: str                     # etiqueta (ex.: «LNA 1»)
+    peca: str                     # chave em PECAS
+    tipo: str                     # "amp", "att", "pas"
+    G: dict
+    NF: dict
+    IP1: dict
+    OP1: dict | None = None
+    psat: np.ndarray | None = None
+    rl_in: np.ndarray | None = None
+    rl_out: np.ndarray | None = None
+    lateral: dict | None = None   # saída lateral: {"nome", "G": tri} — nível = entrada do andar + G
+    avisos: list = field(default_factory=list)
+
+
+def _passivo(nome, peca, f, il_typ, il_max=None, il_min=None, ip1=INF, rl_in=None, rl_out=None,
+             avisos=None, tipo="pas", lateral=None) -> Andar:
+    il_t = _arr(il_typ, f)
+    il_M = il_t.copy() if il_max is None else np.maximum(_arr(il_max, f), il_t)
+    il_m = il_t.copy() if il_min is None else np.minimum(_arr(il_min, f), il_t)
+    G = {"typ": -il_t, "min": -il_M, "max": -il_m}
+    NF = {"typ": il_t, "min": il_m, "max": il_M}
+    ip = _tri(ip1, f=f)
+    return Andar(nome, peca, tipo, G, NF, ip, None, None, rl_in, rl_out, lateral, avisos or [])
+
+
+def _amp(nome, peca, f, g, nf, op, psat=None, rl_in=None, rl_out=None, avisos=None) -> Andar:
+    ip = {"typ": op["typ"] - g["typ"] + 1, "min": op["min"] - g["max"] + 1, "max": op["max"] - g["min"] + 1}
+    return Andar(nome, peca, "amp", g, nf, ip, op, psat, rl_in, rl_out, None, avisos or [])
+
+
+# ---------------------------------------------------------------------------
+# Dados tabelados
+# ---------------------------------------------------------------------------
+def _hmc8410_tabela(f) -> dict:
+    """HMC8410 Rev. G, tabelas 1–3 (25 °C, 5 V, 65 mA)."""
+    f = np.asarray(f, float)
+    lo, hi = f <= 3.0, f > 8.0
+    sel = lambda a, b, c: np.where(lo, a, np.where(hi, c, b))
+    return {"g_typ": sel(19.5, 18.0, 16.0), "g_min": sel(17.5, 15.5, 13.0), "nf_typ": sel(1.1, 1.4, 1.7),
+            "nf_max": sel(1.6, 1.9, 2.2), "op_typ": sel(21.0, 21.0, 19.5), "op_min": sel(19.0, 18.0, 17.5),
+            "psat": sel(23.9, 23.6, 21.9)}
+
+
+_PMA_F = [2.0, 4.0, 8.0, 10.0]
+_PMA = {"g_min": [20.0, 20.0, 20.3, 20.3], "g_typ": [22.6, 22.6, 23.1, 21.6], "g_max": [24.4, 24.3, 24.9, 24.9],
+        "nf_typ": [1.0, 1.1, 1.2, 2.1], "op_typ": [22.9, 22.0, 19.8, 16.6]}
+_PDR_F = [3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
+_PDR_IL = [5.70, 5.68, 5.64, 5.68, 5.80, 5.89, 5.87]
+
+
+def erro_hmc425a(estado: float, f) -> np.ndarray:
+    """Atenuação a mais (dB) do HMC425A face ao estado nominal, típica (Fig. «Bit Error» digitalizada).
+    No datasheet, erro positivo = MENOS atenuação → atenuação a mais = −erro. Estado 0 = referência (0)."""
+    if estado <= 0:
+        return np.zeros(np.shape(f))
+    estados = np.array([float(c) for c in _ERRO.columns[1:]])
+    linhas = np.array([np.interp(estado, estados, row) for row in _ERRO.iloc[:, 1:].values])
+    return -np.interp(np.asarray(f, float), F_CURVAS, linhas)
+
+
+# ---------------------------------------------------------------------------
+# Catálogo
+# ---------------------------------------------------------------------------
+@dataclass
+class Peca:
+    nome: str          # texto mostrado
+    curto: str         # texto curto para o diagrama
+    tipo: str          # fonte / amp / att / pas / grupo / generico
+    fonte: str         # de onde vêm os números
+    usa_g: bool = False   # o valor «G (dB)» da tabela conta (passivos genéricos)
+
+
+PECAS: dict[str, Peca] = {
+    "ADF4372": Peca(
+        "ADF4372 (RF8AUX, 2 saídas)", "ADF4372", "fonte",
+        "Nível por saída escolhido na barra lateral (−4 / −1 dBm, sem indutor shunt). Forma com a frequência: "
+        "Fig. 13 (de-embedded) digitalizada, normalizada a +1 dB a 4 GHz (convenção da folha Excel), "
+        "suavizada a 250 MHz se escolhido. +3,01 dB pela soma das duas saídas no balun. Banda ±1 dB "
+        "(«RF Output Power Variation»)."),
+    "NCR2-113+": Peca(
+        "NCR2-113+ (balun 2:1)", "Balun NCR2-113+", "pas",
+        "Tabela «Typical Performance Data» + 0,60 dB (a tabela é referida ao meio de banda). Pior caso: "
+        "2,7 + 0,60 dB (máx. da tabela de especificações)."),
+    "HMC425A": Peca(
+        "HMC425A (atenuador 6 bits)", "HMC425A", "att",
+        "Perda típica: gráfico «Insertion Loss» digitalizado (+25 °C). Típico inclui o erro de atenuação "
+        "digitalizado (Fig. «Bit Error»; bit de 0,5 dB assumido 0). Banda: perda máx. 4,0 dB (2,2–6 GHz) / "
+        "4,7 dB (6–8 GHz) e precisão ±(0,5 + 5 % do estado), nula no estado 0. Compressão: só há P0,1dB "
+        "de entrada (+23 dBm a 3 V), usado como limite conservador. Return loss 15 dB."),
+    "HMC8410": Peca(
+        "HMC8410 (LNA, Analog Devices)", "HMC8410", "amp",
+        "Típico: HMC8410LP2FE.csv do fabricante (ganho, NF, OP1dB, S11, S22). Ganho mín., NF máx., P1dB mín. "
+        "e PSAT: tabelas 1–3 do datasheet Rev. G (25 °C, 5 V, 65 mA). Ganho máx. e NF mín. não "
+        "especificados → banda no típico."),
+    "PMA3-14LN+": Peca(
+        "PMA3-14LN+ (LNA, Mini-Circuits)", "PMA3-14LN+", "amp",
+        "Tabela «Electrical Specifications» (+25 °C, +6 V), pontos a 2, 4, 8 e 10 GHz; entre eles "
+        "interpolação linear [assunção]. Ganho mín./típ./máx.; NF e P1dB só típicos (sem P1dB mínimo "
+        "especificado); sem PSAT especificado."),
+    "ADRF5019 RF1": Peca(
+        "ADRF5019 (switch, RFC↔RF1)", "ADRF5019", "pas",
+        "Ficheiros .s3p a 25 °C (perda, return loss). Pior caso: 0,8 dB (tabela 1, 100 MHz–8 GHz; é um "
+        "típico, usado como limite). P1dB de entrada +39 dBm (alimentação dupla)."),
+    "ADRF5019 RF2": Peca(
+        "ADRF5019 (switch, RFC↔RF2)", "ADRF5019", "pas", "Como RFC↔RF1, com o caminho RF2 dos .s3p."),
+    "HFCN-3800+": Peca(
+        "HFCN-3800+ (passa-alto)", "HFCN-3800+", "pas",
+        "Tabela «Typical Performance Data» (só até 6,4 GHz; acima mantém-se 0,59 dB). Máx.: 1,5 dB "
+        "(4,5–9 GHz) / 2,0 dB (4,25–10 GHz); abaixo de 4,25 GHz sem máximo. Corte 3 dB a 3,8 GHz. Linear "
+        "(7 W)."),
+    "LFCW-8700+": Peca(
+        "LFCW-8700+ (passa-baixo)", "LFCW-8700+", "pas",
+        "Tabela «Typical Performance Data» (3; 6; 8,7; 10,1 GHz, interpolados). Máx. 2,3 dB (DC–8,7 GHz). "
+        "Linear (2,5 W)."),
+    "FPC06152": Peca(
+        "FPC06152 (acoplador 20 dB)", "Acoplador FPC06152", "pas",
+        "Linha principal: 0,3 dB máx. (sem típico → 0,3 dB). Porta acoplada (saída lateral → detetor): "
+        "gráfico «Coupling» digitalizado, banda 20–22 dB. Return loss mín. 15 dB. Linear (25 W)."),
+    "PDR06390": Peca(
+        "PDR06390 (divisor resistivo)", "Divisor PDR06390", "pas",
+        "Típico 6 dB (indicado pelo Jorge; ideal 6,02 dB). Mín.: curva «Typical Measured Performance» "
+        "digitalizada (≈ 5,7–5,9 dB). Máx.: 6,02 + 1,0 dB («excess insertion loss», estimada por "
+        "simulação no datasheet). Linear. A segunda saída (RX_OUT) é só monitorização e não é calculada."),
+    "Bias-tee": Peca("Bias-tee", "Bias-tee", "generico", "Perda escrita na tabela (0 dB enquanto a peça "
+                     "não estiver escolhida).", usa_g=True),
+    "Proteção ESD": Peca("Proteção ESD", "ESD", "generico", "Perda escrita na tabela (0 dB enquanto a peça "
+                         "não estiver escolhida).", usa_g=True),
+    "Proteção de entrada": Peca("Proteção de entrada", "Proteção", "generico", "Perda escrita na tabela.",
+                                usa_g=True),
+    "Genérico": Peca("Genérico", "Genérico", "generico", "Valores escritos na tabela (só típico; NF vazio = "
+                     "passivo, NF = perda; OP1dB vazio = linear).", usa_g=True),
+    # Grupos (expandem em vários andares)
+    "Filtro comutado": Peca(
+        "Filtro comutado (2× ADRF5019: HFCN-3800+ + LFCW-8700+ | bypass)", "Filtro comutado", "grupo",
+        "Caminho «filtros»: ADRF5019 (RF1) → HFCN-3800+ → LFCW-8700+ → ADRF5019 (RF1). Caminho «bypass»: "
+        "ADRF5019 (RF2) → ADRF5019 (RF2). O caminho escolhe-se na barra lateral (TX e RX à parte)."),
+    "HMC8410 com bypass": Peca(
+        "HMC8410 com bypass (2× ADRF5019)", "HMC8410 c/ bypass", "grupo",
+        "ADRF5019 → HMC8410 (a amplificar) ou caminho direto (bypass) → ADRF5019. O AGC RX decide."),
+    "PMA3-14LN+ com bypass": Peca(
+        "PMA3-14LN+ com bypass (2× ADRF5019)", "PMA3-14LN+ c/ bypass", "grupo",
+        "ADRF5019 → PMA3-14LN+ (a amplificar) ou caminho direto (bypass) → ADRF5019. O AGC RX decide."),
+}
+PECAS_TX = list(PECAS)
+PECAS_RX = [k for k in PECAS if k != "ADF4372"]
+GRUPOS_LNA = {"HMC8410 com bypass": "HMC8410", "PMA3-14LN+ com bypass": "PMA3-14LN+"}
+
+
+def adf4372(f, nivel: float, suave: bool = True) -> dict:
+    """Potência à saída do balun antes da perda (soma das duas saídas), típ./mín./máx. (dBm)."""
+    col = "adf_fig13_suave_dBm" if suave else "adf_fig13_dBm"
+    forma = curva(col, f) - _CURVAS[col].iloc[0] + 1.0
+    p = nivel + forma + SOMA_DIF
+    return {"typ": p, "min": p - 1.0, "max": p + 1.0}
+
+
+def avaliar(peca: str, f, nome: str = "", att: float = 0.0, g_tabela=None, nf_tabela=None,
+            op1_tabela=None, erro_tip: bool = True) -> Andar:
+    """Andar de uma peça simples (não grupo) em f."""
+    f = np.asarray(f, float)
+    nome = nome or PECAS[peca].curto
+    av = []
+    if peca in ("HMC8410", "PMA3-14LN+", "HMC425A", "ADRF5019 RF1", "ADRF5019 RF2", "HFCN-3800+",
+                "LFCW-8700+", "FPC06152", "NCR2-113+") and _fora_curvas(f):
+        av.append(f"{PECAS[peca].curto}: frequência fora de 4–8 GHz (dados das extremidades)")
+
+    if peca == "HMC8410":
+        tb = _hmc8410_tabela(f)
+        g_t = curva("amp_g_dB", f)
+        g = {"typ": g_t, "min": np.minimum(tb["g_min"], g_t), "max": g_t}
+        nf_t = curva("amp_nf_dB", f)
+        nf = {"typ": nf_t, "min": nf_t, "max": np.maximum(tb["nf_max"], nf_t)}
+        op_t = curva("amp_op1db_dBm", f)
+        op = {"typ": op_t, "min": np.minimum(tb["op_min"], op_t), "max": op_t}
+        return _amp(nome, peca, f, g, nf, op, tb["psat"], -curva("amp_s11_dB", f), -curva("amp_s22_dB", f), av)
+    if peca == "PMA3-14LN+":
+        t = {k: np.interp(f, _PMA_F, v) for k, v in _PMA.items()}
+        g = {"typ": t["g_typ"], "min": t["g_min"], "max": t["g_max"]}
+        nf = _tri(t["nf_typ"], f=f)
+        op = _tri(t["op_typ"], f=f)
+        if np.any(f > 10) or np.any(f < 0.05):
+            av.append("PMA3-14LN+ especificado de 0,05 a 10 GHz")
+        return _amp(nome, peca, f, g, nf, op, None, None, None, av)
+    if peca == "HMC425A":
+        il_t = curva("att_il_dB", f)
+        il_M = np.where(f < 6.0, 4.0, 4.7)
+        lim = 0.5 + 0.05 * att if att > 0 else 0.0
+        if np.any(f < 2.2) or np.any(f > 8.0):
+            av.append("HMC425A especificado só de 2,2 a 8 GHz")
+        err = erro_hmc425a(att, f) if erro_tip else 0.0
+        return _passivo(nome, peca, f, il_t + att + err, il_M + att + lim,
+                        np.maximum(il_t + att - lim, 0.0), ip1=23.0, rl_in=_arr(15.0, f), rl_out=_arr(15.0, f),
+                        avisos=av, tipo="att")
+    if peca in ("ADRF5019 RF1", "ADRF5019 RF2"):
+        c = "sw_rf1" if peca.endswith("RF1") else "sw_rf2"
+        il = curva(f"{c}_il_dB", f)
+        return _passivo(nome, peca, f, il, np.maximum(0.8, il), ip1=39.0, rl_in=curva("sw_rfc_rl_dB", f),
+                        rl_out=curva(f"{c}_rl_dB", f), avisos=av)
+    if peca == "HFCN-3800+":
+        il = curva("hpf_il_dB", f)
+        mx = np.where((f >= 4.5) & (f <= 9.0), 1.5, np.where((f >= 4.25) & (f <= 10.0), 2.0, il))
+        if np.any(curva("hpf_extrapolado", f) > 0.5):
+            av.append("HFCN-3800+ sem dados típicos acima de 6,4 GHz (mantido 0,59 dB)")
+        if np.any(f < 4.25):
+            av.append("HFCN-3800+ sem perda máxima especificada abaixo de 4,25 GHz")
+        return _passivo(nome, peca, f, il, np.maximum(mx, il), rl_in=curva("hpf_rl_dB", f),
+                        rl_out=curva("hpf_rl_dB", f), avisos=av)
+    if peca == "LFCW-8700+":
+        il = curva("lpf_il_dB", f)
+        return _passivo(nome, peca, f, il, np.maximum(2.3, il), rl_in=curva("lpf_rl_dB", f),
+                        rl_out=curva("lpf_rl_dB", f), avisos=av)
+    if peca == "FPC06152":
+        lat = {"nome": "Porta acoplada (detetor TX)",
+               "G": {"typ": curva("cpl_coupling_dB", f), "min": _arr(-22.0, f), "max": _arr(-20.0, f)}}
+        return _passivo(nome, peca, f, 0.3, rl_in=_arr(15.0, f), rl_out=_arr(15.0, f), avisos=av, lateral=lat)
+    if peca == "NCR2-113+":
+        il = curva("balun_il_dB", f)
+        return _passivo(nome, peca, f, il, np.maximum(2.7 + 0.60, il), rl_out=curva("balun_rl_dB", f), avisos=av)
+    if peca == "PDR06390":
+        return _passivo(nome, peca, f, 6.0, 6.02 + 1.0, np.minimum(np.interp(f, _PDR_F, _PDR_IL), 6.0), avisos=av)
+    if peca == "Caminho direto":
+        return _passivo(nome, peca, f, 0.0)
+    # Genéricos (bias-tee, ESD, proteção, genérico)
+    g = 0.0 if g_tabela is None or (isinstance(g_tabela, float) and np.isnan(g_tabela)) else float(g_tabela)
+    nf_v = nf_tabela
+    if nf_v is None or (isinstance(nf_v, float) and np.isnan(nf_v)):
+        nf_v = -g if g < 0 else 0.0
+    if op1_tabela is not None and not (isinstance(op1_tabela, float) and np.isnan(op1_tabela)) and g > 0:
+        return _amp(nome, peca, f, _tri(g, f=f), _tri(nf_v, f=f), _tri(float(op1_tabela), f=f), None)
+    ip = INF if op1_tabela is None or (isinstance(op1_tabela, float) and np.isnan(op1_tabela)) \
+        else float(op1_tabela) - g + 1
+    a = _passivo(nome, peca, f, -g, ip1=ip)
+    a.NF = _tri(nf_v, f=f)
+    if g > 0:
+        a.tipo = "amp"
+    return a
