@@ -60,10 +60,12 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
              "no separador «Cadeia RX (ruído)» (versão guardada). Valores típicos dos datasheets, com mínimo e "
              "máximo como banda.")
 
-    names = list(cfgs)
     c1, c2, c3 = st.columns([3, 2, 2])
-    idx = names.index(DEFAULT_CFG) if DEFAULT_CFG in names else 0
-    cfg = c1.selectbox("Configuração da cadeia RX", names, index=idx, key="agc_rx_cfg")
+    cfg = ss.get("rx_cfg_active") or next(iter(cfgs))
+    if cfg not in cfgs:
+        cfg = next(iter(cfgs))
+    c1.markdown(f"**Cadeia RX:** {cfg}")
+    c1.caption("Muda na barra lateral (global). Usa a versão guardada; edita no separador «Cadeia RX (ruído)».")
     pin_rng = c2.slider("Potência na antena RX (dBm)", -100.0, 10.0, (-60.0, -20.0), 0.5, key="agc_rx_pin")
     byp_default = 1 if P[corners[0]].get("rx_bypass", 0) >= 0.5 else 0
     path = c3.radio("Caminho do filtro RX", ["Passa-banda", "Bypass"], index=byp_default, horizontal=True,

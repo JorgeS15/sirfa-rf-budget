@@ -92,6 +92,7 @@ with st.sidebar:
              "linha «Amplificador RX» dos pressupostos) e aos blocos «HMC8410» das configurações dos "
              "separadores «Cadeia RX (ruído)» e «Resposta RX (AGC)». O TX continua com o HMC8410.")
     amp_rx_nome = rc.AMP_RX[amp_rx_sel]
+    rx_cfg_global = rxui.sidebar_selector()
 
     st.divider()
     st.subheader("Filtro RX")

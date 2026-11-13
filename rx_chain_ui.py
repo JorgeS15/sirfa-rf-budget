@@ -54,7 +54,6 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
         ss["rx_cfgs"] = rc.load_configs()
         ss["rx_cfg_ver"] = 0
     cfgs: dict = ss["rx_cfgs"]
-    pending_selection()
 
     st.subheader("Cadeia RX configurável — níveis, figura de ruído e compressão")
     st.write("Monta a cadeia RX andar a andar, guarda várias configurações e compara-as. Os valores de cada "
@@ -63,11 +62,10 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
              "na antena RX da barra lateral. As fórmulas e as fontes estão no fim do separador.")
 
     # ------------------------------------------------------------------ configurações
-    names = list(cfgs)
-    if ss.get("rx_cfg_active") not in names:
-        ss["rx_cfg_active"] = names[0]
+    active = ss["rx_cfg_active"]
     c1, c2 = st.columns([3, 2])
-    active = c1.selectbox("Configuração", names, key="rx_cfg_active")
+    c1.markdown(f"**Configuração ativa:** {active}")
+    c1.caption("Escolhe a configuração na barra lateral (é global: vale também para «Resposta RX (AGC)»).")
     ver = ss["rx_cfg_ver"]
     with c2:
         new_name = st.text_input("Nome (para «Guardar como nova» / «Renomear»)", key="rx_cfg_newname",
@@ -427,6 +425,22 @@ def render(P: dict, res: dict, corners: list[str], corner_label) -> None:
         st.markdown("**Fontes de cada bloco**")
         st.dataframe(pd.DataFrame([{"Bloco": k, "Fonte e uso": v["fonte"]} for k, v in rc.BLOCOS.items()]),
                      width="stretch", hide_index=True)
+
+
+def sidebar_selector() -> str:
+    """Seletor global da configuração da cadeia RX (barra lateral). Devolve o nome ativo."""
+    ss = st.session_state
+    if "rx_cfgs" not in ss:
+        ss["rx_cfgs"] = rc.load_configs()
+        ss["rx_cfg_ver"] = 0
+    pending_selection()
+    names = list(ss["rx_cfgs"])
+    if ss.get("rx_cfg_active") not in names:
+        ss["rx_cfg_active"] = rc.DEFAULT_ACTIVE if rc.DEFAULT_ACTIVE in names else names[0]
+    return st.selectbox(
+        "Configuração da cadeia RX", names, key="rx_cfg_active",
+        help="Global: usada nos separadores «Resposta RX (AGC)» e «Cadeia RX (ruído)». Edita, guarda e cria "
+             "configurações no separador «Cadeia RX (ruído)».")
 
 
 def pending_selection() -> None:
