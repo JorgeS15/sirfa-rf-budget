@@ -191,13 +191,36 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
     if sem_janela:
         st.warning("Sem janela " + ("comum" if alvo_modo.startswith("Igual") else
                                     "a " + ", ".join(f"{f:g} GHz" for f in sem_janela))
-                   + f": não há nenhum alvo que deixe o detetor plano em toda a gama de Pin. Usado o alvo que "
+                   + f": não há nenhum alvo que deixe o detetor plano, sem compressão, em toda a gama de Pin (motivo abaixo). "
+                   f"Usado o alvo que "
                    f"acerta no maior número de pontos de Pin (de {len(pins)} por frequência); nos restantes o "
                    "detetor sai do alvo. Para mexer no alvo à mão, escolhe «Manual».")
     if any(not j for j in JAN):
-        st.info("Sem janela numa das frequências: a gama de Pin escolhida é mais larga do que a gama de ganho "
-                "que a cadeia consegue cobrir (atenuadores + LNA com bypass) sem sair da gama do AD8318 ou "
-                "comprimir. Estreita a gama de Pin, baixa a margem mínima ou muda a configuração.")
+        motivos, ha_comp = [], False
+        for q_, c_, j_, f_ in zip(Q, CANDS, JAN, freqs):
+            if j_:
+                continue
+            d = rc.diagnose(c_, pins, q_["det_min"], q_["det_max"], backoff=backoff)
+            partes = []
+            if d["compressão"]:
+                ha_comp = True
+                partes.append(f"com Pin ≥ {min(d['compressão']):+.1f} dBm o {d['andar']} passa o P1dB (pior caso"
+                              + (f", margem mínima {backoff:g} dB" if backoff > 0 else "")
+                              + ") e os atenuadores, por estarem depois dele, não o protegem")
+            if d["fraco"]:
+                partes.append(f"com Pin ≤ {max(d['fraco']):+.1f} dBm o sinal não chega ao mínimo do AD8318 "
+                              f"({q_['det_min']:g} dBm) nem com os atenuadores a 0 dB")
+            if d["forte"]:
+                partes.append(f"com Pin ≥ {min(d['forte']):+.1f} dBm o sinal passa o máximo do AD8318 mesmo com "
+                              "a atenuação máxima")
+            if not partes:
+                partes.append("não há um alvo único que sirva a todos os Pin dentro da tolerância")
+            motivos.append(f"**{f_:g} GHz:** " + "; ".join(partes) + ".")
+        st.info("Porque não há janela — " + " ".join(motivos)
+                + (" O modelo é linear: nos gráficos o detetor continua plano nesses pontos, mas na realidade o "
+                   "amplificador estaria comprimido (linha «Margem P1dB» abaixo de 0, zona vermelha)." if ha_comp else "")
+                + " Estreita a gama de Pin, muda a configuração (ex.: atenuador antes do amplificador que comprime, "
+                  "ou bypass) ou ajusta a margem mínima.")
 
     fig = make_subplots(rows=5, cols=2, shared_xaxes=True, vertical_spacing=0.045, horizontal_spacing=0.07,
                         subplot_titles=[f"{f:g} GHz" for f in freqs] + [""] * 8)
@@ -239,8 +262,9 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
         # problemas
         bad = [not e.startswith("OK") for e in est]
         for a, b_ in _runs(x, bad):
-            fig.add_vrect(x0=a - 0.25, x1=b_ + 0.25, fillcolor="rgba(200,0,0,0.06)", line_width=0, layer="below",
-                          row=2, col=col)
+            for rr in (2, 5):
+                fig.add_vrect(x0=a - 0.25, x1=b_ + 0.25, fillcolor="rgba(200,0,0,0.08)", line_width=0,
+                              layer="below", row=rr, col=col)
 
         # 1. estado dos atenuadores
         fig.add_trace(go.Scatter(
@@ -354,7 +378,7 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
                       margin=dict(l=60, r=20, t=90, b=60),
                       legend=dict(orientation="h", y=1.04, x=0.5, xanchor="center", yanchor="bottom"))
     st.plotly_chart(fig, width="stretch")
-    st.caption("Zona laranja = LNA com bypass em bypass (não amplifica); sem zona laranja, está a amplificar; faixa azul pontilhada (linha 2) = janela de alvos sem saturação; zona vermelha clara (linha 2) = pontos com problema. "
+    st.caption("Zona laranja = LNA com bypass em bypass (não amplifica); sem zona laranja, está a amplificar; faixa azul pontilhada (linha 2) = janela de alvos sem saturação; zona vermelha clara (linhas 2 e 5) = pontos com problema (compressão ou detetor fora da gama). "
                "Linha 2: sinal no detetor (típ.); a banda é onde ficaria com os mesmos estados se os ganhos fossem os "
                "mín./máx. dos datasheets — um AGC em malha fechada mede o detetor e corrige isso mudando o estado. "
                "Tracejado = total com ruído e fuga pelo switch RX/TX; alvo e gama do AD8318 (verde). A fuga usa o TX "

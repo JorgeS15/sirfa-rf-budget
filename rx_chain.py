@@ -630,3 +630,26 @@ def best_target(covs, pref_high: bool = True) -> tuple[float, int]:
     best = np.flatnonzero(tot == tot.max())
     i = best[-1] if pref_high else best[0]
     return float(t[i]), int(tot[i])
+
+
+def diagnose(cands: list[dict], pins, det_min: float, det_max: float, backoff: float = 0.0) -> dict:
+    """Pin para os quais nenhuma combinação serve, por causa:
+    «compressão» — todas as combinações têm margem até ao P1dB < backoff (o andar que comprime está
+                   antes dos atenuadores, que não o protegem);
+    «fraco»      — mesmo com o ganho máximo o sinal fica abaixo da gama do AD8318;
+    «forte»      — mesmo com o ganho mínimo o sinal fica acima da gama do AD8318."""
+    g = np.array([c["g"]["typ"] for c in cands])
+    m0 = np.array([c["marg0"] for c in cands])
+    out = {"compressão": [], "fraco": [], "forte": [], "andar": None}
+    for pin in pins:
+        sel = (m0 - pin) >= backoff
+        if not sel.any():
+            out["compressão"].append(pin)
+            if out["andar"] is None:
+                out["andar"] = max(cands, key=lambda c: c["marg0"])["critico"]
+            continue
+        if pin + g[sel].max() < det_min:
+            out["fraco"].append(pin)
+        elif pin + g[sel].min() > det_max:
+            out["forte"].append(pin)
+    return out
