@@ -17,7 +17,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 CORNERS = ["F1 máx.", "F1 mín.", "F2 máx.", "F2 mín."]
-OPTIONAL_PARAMS = {"iso_txrx", "rx_in"}
+OPTIONAL_PARAMS = {"iso_txrx", "rx_in", "p1db_rx", "psat_rx"}
 # Nome atual → nome na folha Excel do projeto (para a importação)
 LEGACY_LABELS = {"Filtro passa-banda RX — perda de inserção":
                  "Filtro passa-baixo RX — perda de inserção (ramo usado)"}
@@ -90,6 +90,10 @@ PARAMS = [
      "Inclui os ganhos das antenas (porto a porto)"),
     ("p1db", "Limites", "HMC8410 — P1dB mínimo (saída)", "dBm", [18] * 4, "HMC8410: mín. 18 dBm (3–8 GHz)"),
     ("psat", "Limites", "HMC8410 — PSAT típico", "dBm", [24, 24, 23, 23], "HMC8410: Fig. 22"),
+    ("p1db_rx", "Limites", "Amplificador RX — P1dB (saída)", "dBm", [18] * 4,
+     "HMC8410: mín. 18 dBm (3–8 GHz). Vazio = igual ao do TX"),
+    ("psat_rx", "Limites", "Amplificador RX — PSAT típico", "dBm", [24, 24, 23, 23],
+     "HMC8410: Fig. 22. Vazio = igual ao do TX"),
     ("det_max", "Limites", "AD8318 — entrada máxima", "dBm", [-2, -2, 3, 3],
      "AD8318: −2 dBm a 3,6 GHz; +3 dBm a 8 GHz"),
     ("nf_lna", "Ruído e fugas", "HMC8410 RX — figura de ruído", "dB", [1.4] * 4,
@@ -182,6 +186,9 @@ def params_to_dict(df: pd.DataFrame) -> dict[str, dict[str, float]]:
             else:
                 out[c][r["id"]] = float(v)
     for c in CORNERS:
+        for k_rx, k_tx in (("p1db_rx", "p1db"), ("psat_rx", "psat")):
+            if k_rx not in out[c]:          # linha inexistente (sessões/folhas antigas) → igual ao TX
+                out[c][k_rx] = out[c].get(k_tx, float("nan"))
         # Ponto de operação nominal do TX no cenário RX (antes de qualquer ajuste/AGC):
         # é a ele que se refere a potência na antena RX quando é definida diretamente.
         out[c]["p_set_rx_nom"] = out[c].get("p_set_rx", -1.0)
@@ -430,11 +437,14 @@ def checks(res: dict[str, CornerResult], p: dict[str, dict[str, float]]) -> pd.D
     for c in CORNERS:
         r, q = res[c], p[c]
         tag = f"{q['freq']:g} GHz {c.split()[1]}"
-        for n, name in ((4, "HMC8410 TX (saída, interface 4)"), (13, "HMC8410 RX (saída, interface 13)")):
+        for n, name, k1, k2 in ((4, "HMC8410 TX (saída, interface 4)", "p1db", "psat"),
+                                (13, f"{q.get('amp_rx_nome', 'HMC8410')} RX (saída, interface 13)",
+                                 "p1db_rx", "psat_rx")):
             v = r.interfaces[n]
-            st = "Acima do PSAT" if v > q["psat"] else "Acima do P1dB mín." if v > q["p1db"] else "OK"
-            rows.append({"Caso": tag, "Verificação": name, "Valor (dBm)": v,
-                         "Limite": f"P1dB {q['p1db']:g} / PSAT {q['psat']:g} dBm", "Estado": st})
+            psat_ok = not math.isnan(q[k2])
+            st = "Acima do PSAT" if psat_ok and v > q[k2] else "Acima do P1dB" if v > q[k1] else "OK"
+            lim = f"P1dB {q[k1]:g}" + (f" / PSAT {q[k2]:g}" if psat_ok else "") + " dBm"
+            rows.append({"Caso": tag, "Verificação": name, "Valor (dBm)": v, "Limite": lim, "Estado": st})
         for v, name in ((r.interfaces[19], "Detetor (19), atenuador RX programado"),
                         (r.p19_att0, "Detetor (19), atenuador RX a 0 dB"),
                         (r.tx_sample_det, "Detetor, amostra TX (20)")):
@@ -576,8 +586,8 @@ def agc_choose(base: dict, corner: str, det_min: float, det_max: float, p1db: fl
         res["estado"] = ("abaixo da gama mesmo sem atenuação" if res["p19"] < det_min
                          else "saturação mesmo com atenuação máxima")
     elif not res["amp_ok"]:
-        res["estado"] = ("HMC8410 RX acima do P1dB mesmo com TX mínimo" if allow_tx
-                         else "HMC8410 RX acima do P1dB (TX fixo — baixar o TX manual)")
+        res["estado"] = ("amplificador RX acima do P1dB mesmo com TX mínimo" if allow_tx
+                         else "amplificador RX acima do P1dB (TX fixo — baixar o TX manual)")
     elif not res["q_ok"]:
         res["estado"] = ("SNR abaixo do mínimo" if res["snr"] < snr_min
                          else "sinal − fuga pelo switch abaixo do mínimo")

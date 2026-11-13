@@ -71,7 +71,7 @@ def render(P: dict, res: dict, corners: list[str]) -> None:
     rows = rc.clean_rows(cfgs[cfg])
     has_att, has_byp = rc.has_attenuator(rows), rc.has_lna_bypass(rows)
     n_att = sum(1 for r in rows if r["Bloco"] == "HMC425A (atenuador)")
-    lna_nome = next((r.get("Etiqueta") or "LNA 2" for r in rows if r["Bloco"] == "HMC8410 com bypass (2× ADRF5019)"),
+    lna_nome = next((r.get("Etiqueta") or "LNA 2" for r in rows if r["Bloco"] in rc._BYPASS_BLOCOS),
                     "LNA 2")
 
     d1, d2, d3, d4 = st.columns([1.3, 2.2, 2, 2])

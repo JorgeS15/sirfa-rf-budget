@@ -52,6 +52,17 @@ BLOCOS = {
                  "de P1dB e máx. de NF = tabelas 1–3 (25 °C, 5 V, 65 mA). Ganho máx., NF mín. e P1dB máx. "
                  "não especificados → banda colapsa no típico.",
     },
+    "PMA3-14LN+ (LNA)": {
+        "tipo": "amp",
+        "fonte": "PMA3-14LN+ (Mini-Circuits), tabela «Electrical Specifications» a +25 °C e +6 V (pontos a 2, 4, 8 "
+                 "e 10 GHz; entre eles interpolação linear — [assunção]). Ganho: mín./típ./máx. da tabela. NF e "
+                 "P1dB: só típicos → banda colapsa no típico (sem P1dB mínimo especificado, ao contrário do "
+                 "HMC8410). Sem PSAT especificado.",
+    },
+    "PMA3-14LN+ com bypass (2× ADRF5019)": {
+        "tipo": "amp_bypass",
+        "fonte": "Como o bloco HMC8410 com bypass, mas com o PMA3-14LN+ no caminho amplificado.",
+    },
     "HMC8410 com bypass (2× ADRF5019)": {
         "tipo": "amp_bypass",
         "fonte": "Expande-se em três andares: ADRF5019 à entrada, HMC8410 (ligado) ou caminho direto (bypass, "
@@ -113,21 +124,25 @@ TIPOS = list(BLOCOS)
 _INTERNOS = {"ADRF5019 — RF2", "Caminho direto (bypass)"}   # só usados na expansão do bloco com bypass
 
 
+_BYPASS_BLOCOS = {"HMC8410 com bypass (2× ADRF5019)": "HMC8410 (LNA)",
+                  "PMA3-14LN+ com bypass (2× ADRF5019)": "PMA3-14LN+ (LNA)"}
+
+
 def has_lna_bypass(rows: list[dict]) -> bool:
-    return any(r["Bloco"] == "HMC8410 com bypass (2× ADRF5019)" for r in rows)
+    return any(r["Bloco"] in _BYPASS_BLOCOS for r in rows)
 
 
 def expand(rows: list[dict], lna_bypass: bool = False) -> list[dict]:
     """Substitui cada bloco «HMC8410 com bypass» pelos seus três andares."""
     out = []
     for r in rows:
-        if r["Bloco"] != "HMC8410 com bypass (2× ADRF5019)":
+        if r["Bloco"] not in _BYPASS_BLOCOS:
             out.append(r)
             continue
         nm = r.get("Etiqueta") or "LNA 2"
         sw = "ADRF5019 — RF2" if lna_bypass else "ADRF5019 — RF1"
         mid = ({"Bloco": "Caminho direto (bypass)", "Etiqueta": f"{nm} (bypass)"} if lna_bypass
-               else {"Bloco": "HMC8410 (LNA)", "Etiqueta": nm})
+               else {"Bloco": _BYPASS_BLOCOS[r["Bloco"]], "Etiqueta": nm})
         out += [{"Bloco": sw, "Etiqueta": f"SW {nm} ent."}, mid, {"Bloco": sw, "Etiqueta": f"SW {nm} saí."}]
     return out
 
@@ -135,6 +150,36 @@ def expand(rows: list[dict], lna_bypass: bool = False) -> list[dict]:
 # PDR06390: curva «Typical Measured Performance» (S21) digitalizada da pág. 1 do datasheet (300 dpi)
 _PDR_F = [3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
 _PDR_IL = [5.70, 5.68, 5.64, 5.68, 5.80, 5.89, 5.87]
+
+
+# PMA3-14LN+ — tabela «Electrical Specifications» (+25 °C, +6 V)
+_PMA_F = [2.0, 4.0, 8.0, 10.0]
+_PMA = {"g_min": [20.0, 20.0, 20.3, 20.3], "g_typ": [22.6, 22.6, 23.1, 21.6], "g_max": [24.4, 24.3, 24.9, 24.9],
+        "nf_typ": [1.0, 1.1, 1.2, 2.1], "op_typ": [22.9, 22.0, 19.8, 16.6]}
+
+AMP_RX = {"HMC8410 (Analog Devices)": "HMC8410", "PMA3-14LN+ (Mini-Circuits)": "PMA3-14LN+"}
+AMP_FONTE = {
+    "HMC8410": "HMC8410 Rev. G, tabelas 1–3 e curvas típicas",
+    "PMA3-14LN+": "PMA3-14LN+ Rev. B, tabela a +25 °C/+6 V (ganho mín./típ./máx.; NF e P1dB só típicos; "
+                  "sem PSAT); entre 4 e 8 GHz interpolação linear",
+}
+
+
+def _pma_table(f: float) -> dict:
+    return {k: float(np.interp(f, _PMA_F, v)) for k, v in _PMA.items()}
+
+
+def amp_rx_main_params(nome: str, f: float, caso_min: bool) -> dict:
+    """Valores do amplificador RX para as linhas do modelo principal (convenção: caso máx. = típico,
+    caso mín. = mínimo do datasheet quando existe)."""
+    if nome == "PMA3-14LN+":
+        t = _pma_table(f)
+        return {"g_rx": t["g_min"] if caso_min else t["g_typ"], "nf_lna": t["nf_typ"],
+                "p1db_rx": t["op_typ"], "psat_rx": float("nan")}
+    tb = _hmc8410_table(f)
+    g = _curve("amp_g_dB", f) if _in_curves(f) else tb["g_typ"]
+    return {"g_rx": tb["g_min"] if caso_min else g, "nf_lna": tb["nf_typ"], "p1db_rx": tb["op_min"],
+            "psat_rx": float("nan")}
 
 
 def _hmc8410_table(f: float) -> dict:
@@ -158,6 +203,8 @@ def _passive(il_typ: float, il_max: float | None = None, il_min: float | None = 
 def stage(row: dict, f: float, att_state: float, p: dict) -> dict:
     """Parâmetros de um andar à frequência f (GHz), com o atenuador no estado att_state (dB)."""
     t = row["Bloco"]
+    if p.get("amp_rx") == "PMA3-14LN+" and t == "HMC8410 (LNA)":
+        t = "PMA3-14LN+ (LNA)"           # escolha global do amplificador RX
     avisos = []
     bypass = p.get("rx_bypass", 0.0) >= 0.5
     usa_curvas = t.startswith(("HMC", "ADRF", "Filtro", "FPC06152 — porta"))
@@ -165,7 +212,16 @@ def stage(row: dict, f: float, att_state: float, p: dict) -> dict:
         if True:
             avisos.append(f"{f:g} GHz fora dos dados digitalizados (4–8 GHz): valor da extremidade")
 
-    if t == "HMC8410 (LNA)":
+    if t == "PMA3-14LN+ (LNA)":
+        tb = _pma_table(f)
+        if not 0.05 <= f <= 10.0:
+            avisos.append("PMA3-14LN+ especificado de 0,05 a 10 GHz")
+        g = {"typ": tb["g_typ"], "min": tb["g_min"], "max": tb["g_max"]}
+        nf = {k: tb["nf_typ"] for k in ("typ", "min", "max")}
+        op = {k: tb["op_typ"] for k in ("typ", "min", "max")}
+        ip = {"typ": op["typ"] - g["typ"] + 1, "min": op["min"] - g["max"] + 1, "max": op["max"] - g["min"] + 1}
+        out = {"G": g, "NF": nf, "IP1": ip, "OP1": op}
+    elif t == "HMC8410 (LNA)":
         tb = _hmc8410_table(f)
         if _in_curves(f):
             g_t, nf_t, op_t = _curve("amp_g_dB", f), _curve("amp_nf_dB", f), _curve("amp_op1db_dBm", f)

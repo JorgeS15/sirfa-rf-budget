@@ -20,6 +20,7 @@ import sirfa_model as m
 import tx_freq as txf
 import rx_chain_ui as rxui
 import rx_agc_ui as rxagc
+import rx_chain as rc
 
 COLOR_F1 = "#1f4e9c"   # azul, como no gráfico do projeto
 COLOR_F2 = "#c0392b"   # vermelho
@@ -81,6 +82,15 @@ with st.sidebar:
     rx_att_env = rx_att_mode.startswith("Envolvente")
     rx_att0 = rx_att_mode == "0 dB"
     show_labels = st.checkbox("Mostrar valores nos pontos", value=True)
+
+    st.divider()
+    st.subheader("Amplificador RX")
+    amp_rx_sel = st.radio(
+        "Amplificador da cadeia RX", list(rc.AMP_RX), index=0, key="amp_rx_global",
+        help="Aplica-se a toda a cadeia RX: gráficos, balanço, verificações e AGC (ganho, NF e P1dB da "
+             "linha «Amplificador RX» dos pressupostos) e aos blocos «HMC8410» das configurações dos "
+             "separadores «Cadeia RX (ruído)» e «Resposta RX (AGC)». O TX continua com o HMC8410.")
+    amp_rx_nome = rc.AMP_RX[amp_rx_sel]
 
     st.divider()
     st.subheader("Filtro RX")
@@ -158,6 +168,20 @@ if rx_gama:
         "Unidade": "dBm", **{c: rx_in_max if c in ("F1 máx.", "F2 máx.") else rx_in_min for c in m.CORNERS},
         "Fonte / nota": "Escolha na barra lateral"}])], ignore_index=True)
 
+if amp_rx_nome != "HMC8410":
+    params_df[m.CORNERS] = params_df[m.CORNERS].astype(float)
+    _fq = {c: float(params_df.loc[params_df["id"] == "freq", c].iloc[0]) for c in m.CORNERS}
+    _vals = {c: rc.amp_rx_main_params(amp_rx_nome, _fq[c], c in ("F1 mín.", "F2 mín.")) for c in m.CORNERS}
+    for pid, lbl in (("g_rx", "Amplificador RX — ganho"), ("nf_lna", "Amplificador RX — figura de ruído"),
+                     ("p1db_rx", "Amplificador RX — P1dB (saída)"), ("psat_rx", "Amplificador RX — PSAT típico")):
+        if not (params_df["id"] == pid).any():
+            params_df = pd.concat([params_df, pd.DataFrame([{"id": pid, "Secção": "Limites", "Parâmetro": lbl,
+                                                             "Unidade": "dB"}])], ignore_index=True)
+        i_ = params_df.index[params_df["id"] == pid][0]
+        for c in m.CORNERS:
+            params_df.at[i_, c] = _vals[c][pid]
+        params_df.at[i_, "Fonte / nota"] = f"{amp_rx_nome} (escolha na barra lateral): {rc.AMP_FONTE[amp_rx_nome]}"
+
 rx_att_choice: dict[str, dict] = {}
 if rx_att_env:
     i_a = params_df.index[params_df["id"] == "att_rx"][0]
@@ -172,11 +196,15 @@ elif rx_att_auto:
     for c in m.CORNERS:
         q = _P0[c]
         tgt = (q["det_min"] + q["det_max"]) / 2
-        rx_att_choice[c] = m.agc_choose(_b0[c], c, q["det_min"], q["det_max"], q["p1db"], tgt,
+        rx_att_choice[c] = m.agc_choose(_b0[c], c, q["det_min"], q["det_max"], q["p1db_rx"], tgt,
                                         q["snr_min"], allow_tx=False, fixed_level=q["p_set_rx"],
                                         fixed_att_tx=q["att_tx_rx"])
         params_df.at[i_a, c] = rx_att_choice[c]["att_rx"]
+RX_IF = [(n, lab, amp_rx_nome if n == 13 else sh) for n, lab, sh in m.RX_INTERFACES]
 P = m.params_to_dict(params_df)
+for _c in m.CORNERS:
+    P[_c]["amp_rx_nome"] = amp_rx_nome
+    P[_c]["amp_rx"] = amp_rx_nome
 res = m.compute_all(params_df)
 
 f1 = P["F1 máx."]["freq"]
@@ -262,19 +290,22 @@ def add_chain(fig, row, col, interfaces, cmax, cmin, color, fill, rx: bool,
                              hovertemplate="%{x}<br>máx.: %{y:.2f} dBm<extra></extra>"),
                   row=row, col=col)
 
-    # Limites do HMC8410 no ponto do amplificador
+    # Limites do amplificador (HMC8410 no TX; o escolhido no RX)
     q = P[cmax]
     amp_n = 4 if not rx else 13
     amp_x = x[ns.index(amp_n)]
-    for yv, lab, dash in ((q["p1db"], f"P1dB mín. {q['p1db']:g}", "dot"),
-                          (q["psat"], f"PSAT ≈ {q['psat']:g}", "dot")):
+    k_p1, k_ps = ("p1db_rx", "psat_rx") if rx else ("p1db", "psat")
+    lims = [(q[k_p1], f"P1dB {'mín. ' if not rx or amp_rx_nome == 'HMC8410' else 'típ. '}{q[k_p1]:g}", "dot")]
+    if not math.isnan(q[k_ps]):
+        lims.append((q[k_ps], f"PSAT ≈ {q[k_ps]:g}", "dot"))
+    for yv, lab, dash in lims:
         fig.add_trace(go.Scatter(x=[x[max(ns.index(amp_n) - 1, 0)], amp_x], y=[yv, yv], mode="lines+text",
                                  line=dict(color="#555", dash=dash, width=2), text=[lab, ""],
                                  textposition="top left", textfont=dict(size=9, color="#555"),
                                  showlegend=False, hoverinfo="skip"), row=row, col=col)
     # Pontos fora do limite a vermelho
     for v, n in zip(vmax + vmin, ns + ns):
-        bad = (n == amp_n and v > q["p1db"])
+        bad = (n == amp_n and v > q[k_p1])
         if rx and n == 19:
             # Na envolvente os extremos do detetor não são pontos de operação (o AGC escolhe a
             # atenuação dentro da excursão), por isso não se assinalam.
@@ -323,8 +354,8 @@ def build_figure() -> go.Figure:
     )
     add_chain(fig, 1, 1, m.TX_INTERFACES, "F1 máx.", "F1 mín.", COLOR_F1, FILL_F1, False)
     add_chain(fig, 1, 2, m.TX_INTERFACES, "F2 máx.", "F2 mín.", COLOR_F2, FILL_F2, False)
-    add_chain(fig, 2, 1, m.RX_INTERFACES, "F1 máx.", "F1 mín.", COLOR_F1, FILL_F1, True)
-    add_chain(fig, 2, 2, m.RX_INTERFACES, "F2 máx.", "F2 mín.", COLOR_F2, FILL_F2, True)
+    add_chain(fig, 2, 1, RX_IF, "F1 máx.", "F1 mín.", COLOR_F1, FILL_F1, True)
+    add_chain(fig, 2, 2, RX_IF, "F2 máx.", "F2 mín.", COLOR_F2, FILL_F2, True)
     fig.update_yaxes(title_text="Potência (dBm)", gridcolor="#e5e5e5", zeroline=True,
                      zerolinecolor="#bbb")
     fig.update_xaxes(tickfont=dict(size=10), showgrid=True, gridcolor="#f0f0f0")
@@ -693,7 +724,7 @@ with tab_tx:
         for c in m.CORNERS:
             q = P[c]
             tgt = q["det_min"] + agc_target / 100 * (q["det_max"] - q["det_min"])
-            choice[c] = m.agc_choose(bases[c], c, q["det_min"], q["det_max"], q["p1db"], tgt,
+            choice[c] = m.agc_choose(bases[c], c, q["det_min"], q["det_max"], q["p1db_rx"], tgt,
                                      q["snr_min"], allow_tx=agc_tx, fixed_level=lvl,
                                      fixed_att_tx=att_tx_sel)
         ov = {
@@ -714,7 +745,7 @@ with tab_tx:
             "Código TX / RX (6 bits)": f"{format(int(round(choice[c]['att_tx'] / 0.5)), '06b')} / "
                                        f"{format(int(round(choice[c]['att_rx'] / 0.5)), '06b')}",
             "Potência na antena TX (dBm)": res_tx[c].p_tx_rx_scenario,
-            "Saída HMC8410 RX (dBm)": res_tx[c].interfaces[13],
+            f"Saída {amp_rx_nome} RX (dBm)": res_tx[c].interfaces[13],
             "Entrada do detetor, total (dBm)": res_tx[c].total_det,
             "SNR (dB)": res_tx[c].snr,
             "Sinal − fuga switch (dB)": res_tx[c].sig_to_leak,
@@ -741,13 +772,13 @@ with tab_tx:
         det_state = ("saturação e sinal abaixo da gama" if sat and low else
                      "saturação" if sat else "abaixo da gama" if low else "dentro da gama")
         amp_hi = max(rmax.interfaces[13], rmin.interfaces[13])
-        amp_state = ("acima do PSAT" if amp_hi > q["psat"] else
-                     "acima do P1dB mín." if amp_hi > q["p1db"] else "OK")
+        amp_state = ("acima do PSAT" if not math.isnan(q["psat_rx"]) and amp_hi > q["psat_rx"] else
+                     "acima do P1dB" if amp_hi > q["p1db_rx"] else "OK")
         st.markdown(f"**{q['freq']:g} GHz**")
         mc = st.columns(5)
         mc[0].metric("Antena TX (dBm)", span(rmin.p_tx_rx_scenario, rmax.p_tx_rx_scenario))
         mc[1].metric("Antena RX, 10 (dBm)", span(rmin.interfaces[10], rmax.interfaces[10]))
-        mc[2].metric("HMC8410 RX, 13 (dBm)", span(rmin.interfaces[13], rmax.interfaces[13]),
+        mc[2].metric(f"{amp_rx_nome} RX, 13 (dBm)", span(rmin.interfaces[13], rmax.interfaces[13]),
                      None if amp_state == "OK" else amp_state, delta_color="inverse")
         mc[3].metric("Detetor, total (dBm)", span(rmin.total_det, rmax.total_det),
                      None if det_state == "dentro da gama" else det_state, delta_color="inverse",
@@ -771,7 +802,7 @@ with tab_tx:
                 good = (r[cmax].total_det <= P[cmax]["det_max"]
                         and r[cmin].total_det >= P[cmin]["det_min"])
                 if need_amp:
-                    good = good and r[cmax].interfaces[13] <= P[cmax]["p1db"]
+                    good = good and r[cmax].interfaces[13] <= P[cmax]["p1db_rx"]
                 if need_q:
                     good = good and all(min(r[c].snr, r[c].sig_to_leak) >= P[c]["snr_min"]
                                         for c in (cmax, cmin))
@@ -786,7 +817,7 @@ with tab_tx:
             rows.append({
                 "Frequência": f"{P[cmax]['freq']:g} GHz",
                 "Detetor dentro da gama": window_text(ok_points(cmax, cmin, False)),
-                "… e HMC8410 RX abaixo do P1dB": window_text(ok_points(cmax, cmin, True)),
+                f"… e {amp_rx_nome} RX abaixo do P1dB": window_text(ok_points(cmax, cmin, True)),
             "… e SNR / sinal−fuga acima do mínimo": window_text(ok_points(cmax, cmin, True, True)),
             })
         st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
@@ -799,7 +830,7 @@ with tab_tx:
         fig_s = make_subplots(rows=2, cols=2, shared_xaxes=True, vertical_spacing=0.10,
                               horizontal_spacing=0.07,
                               subplot_titles=(f"Entrada do detetor — {f1:g} GHz", f"Entrada do detetor — {f2:g} GHz",
-                                              f"Saída do HMC8410 RX — {f1:g} GHz", f"Saída do HMC8410 RX — {f2:g} GHz"))
+                                              f"Saída do {amp_rx_nome} RX — {f1:g} GHz", f"Saída do {amp_rx_nome} RX — {f2:g} GHz"))
         for col, (cmax, cmin, color) in enumerate((("F1 máx.", "F1 mín.", COLOR_F1),
                                                     ("F2 máx.", "F2 mín.", COLOR_F2)), start=1):
             for row, getter in ((1, lambda r: r.total_det), (2, lambda r: r.interfaces[13])):
@@ -822,10 +853,11 @@ with tab_tx:
                                     layer="below", annotation_text="gama AD8318",
                                     annotation_position="top right", row=row, col=col)
                 else:
-                    fig_s.add_hline(y=q["p1db"], line=dict(color="#555", dash="dot"),
-                                    annotation_text=f"P1dB mín. {q['p1db']:g}", row=row, col=col)
-                    fig_s.add_hline(y=q["psat"], line=dict(color="#999", dash="dot"),
-                                    annotation_text=f"PSAT ≈ {q['psat']:g}", row=row, col=col)
+                    fig_s.add_hline(y=q["p1db_rx"], line=dict(color="#555", dash="dot"),
+                                    annotation_text=f"P1dB {q['p1db_rx']:g}", row=row, col=col)
+                    if not math.isnan(q["psat_rx"]):
+                        fig_s.add_hline(y=q["psat_rx"], line=dict(color="#999", dash="dot"),
+                                        annotation_text=f"PSAT ≈ {q['psat_rx']:g}", row=row, col=col)
                 fig_s.add_vline(x=att_tx_sel, line=dict(color="#333", width=1.5), row=row, col=col)
         fig_s.update_xaxes(title_text="Atenuação TX (dB)", row=2)
         fig_s.update_yaxes(title_text="dBm", gridcolor="#eee")
@@ -863,7 +895,7 @@ with tab_tx:
                 tgt = q["det_min"] + target_pct / 100 * (q["det_max"] - q["det_min"])
                 for d in r_tuple:
                     dl = m.coupling_at(q, d) - l0
-                    ch = m.agc_choose(b[c], c, q["det_min"], q["det_max"], q["p1db"], tgt,
+                    ch = m.agc_choose(b[c], c, q["det_min"], q["det_max"], q["p1db_rx"], tgt,
                                       q["snr_min"], allow_tx=allow_tx, fixed_level=lvl_,
                                       fixed_att_tx=att_tx_, shift=dl)
                     rows.append({"caso": c, "R_mm": d * 1000, **ch})
@@ -1030,9 +1062,9 @@ with tab_tx:
     st.markdown("**Cadeia RX no ponto de operação escolhido**")
     fig_c = make_subplots(rows=1, cols=2, horizontal_spacing=0.06,
                           subplot_titles=(f"RX a {f1:g} GHz", f"RX a {f2:g} GHz"))
-    add_chain(fig_c, 1, 1, m.RX_INTERFACES, "F1 máx.", "F1 mín.", COLOR_F1, FILL_F1, True,
+    add_chain(fig_c, 1, 1, RX_IF, "F1 máx.", "F1 mín.", COLOR_F1, FILL_F1, True,
               res_=res_tx, att0=False)
-    add_chain(fig_c, 1, 2, m.RX_INTERFACES, "F2 máx.", "F2 mín.", COLOR_F2, FILL_F2, True,
+    add_chain(fig_c, 1, 2, RX_IF, "F2 máx.", "F2 mín.", COLOR_F2, FILL_F2, True,
               res_=res_tx, att0=False)
     fig_c.update_yaxes(title_text="Potência (dBm)", gridcolor="#e5e5e5")
     fig_c.update_xaxes(tickfont=dict(size=10))
@@ -1059,8 +1091,10 @@ def style_budget(df: pd.DataFrame):
                 bad = v < q["snr_min"]
             elif label.startswith("Total no detetor"):
                 bad = v > q["det_max"] or v < q["det_min"]
-            elif n in ("4", "13"):
+            elif n == "4":
                 bad = v > q["p1db"]
+            elif n == "13":
+                bad = v > q["p1db_rx"]
             elif n == "19" or row["Interface"].startswith("Amostra TX") or (
                     n == "" and "idem" in row["Interface"] and row.name > 0
                     and df.iloc[row.name - 1]["Nº"] == "19"):
