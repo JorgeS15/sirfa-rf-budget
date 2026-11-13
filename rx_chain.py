@@ -397,7 +397,7 @@ _FILTRO = [_r("ADRF5019 — filtro/bypass", "Switch 1"), _r("Filtro RX (HFCN-380
            _r("ADRF5019 — filtro/bypass", "Switch 2")]
 _DET = [_r("ADRF5019 — RF1", "Switch det.")]
 
-CONFIG_VERSION = 5
+CONFIG_VERSION = 6
 DEFAULT_CONFIGS = {
     "2 LNA com divisor no meio → 2 ATT": _ENTRADA + [_r("HMC8410 (LNA)", "LNA 1"),
                                                     _r("PDR06390 (divisor resistivo)", "Divisor"),
@@ -406,9 +406,9 @@ DEFAULT_CONFIGS = {
                                                     _r("HMC425A (atenuador)", "ATT 2")]
     + _FILTRO + _DET,
     "1 LNA → 2 ATT": _ENTRADA + [_r("HMC8410 (LNA)", "LNA 1"),
+                                _r("PDR06390 (divisor resistivo)", "Divisor"),
                                 _r("HMC425A (atenuador)", "ATT 1"),
-                                _r("HMC425A (atenuador)", "ATT 2"),
-                                _r("PDR06390 (divisor resistivo)", "Divisor")]
+                                _r("HMC425A (atenuador)", "ATT 2")]
     + _FILTRO + _DET,
     "2 LNA (LNA 2 com bypass) → 2 ATT": _ENTRADA + [_r("HMC8410 (LNA)", "LNA 1"),
                                                    _r("HMC8410 com bypass (2× ADRF5019)", "LNA 2"),
@@ -446,6 +446,14 @@ def load_configs() -> dict[str, list[dict]]:
                         if r.get("Bloco") == "FPC06152 — linha principal" and \
                                 (r.get("Etiqueta") or "").lower().startswith("acoplador"):
                             r["Bloco"], r["Etiqueta"] = "PDR06390 (divisor resistivo)", "Divisor"
+            if ver < 6 and "1 LNA → 2 ATT" in cfgs:   # divisor passou para logo a seguir ao LNA
+                blocos = [r.get("Bloco") for r in cfgs["1 LNA → 2 ATT"]]
+                antigo = ["Proteção ESD RX (pressupostos)", "Proteção de entrada RX (pressupostos)", "HMC8410 (LNA)",
+                          "HMC425A (atenuador)", "HMC425A (atenuador)", "PDR06390 (divisor resistivo)",
+                          "ADRF5019 — filtro/bypass", "Filtro RX (HFCN-3800+ + LFCW-8700+)",
+                          "ADRF5019 — filtro/bypass", "ADRF5019 — RF1"]
+                if blocos == antigo:
+                    cfgs["1 LNA → 2 ATT"] = json.loads(json.dumps(DEFAULT_CONFIGS["1 LNA → 2 ATT"]))
             if ver < CONFIG_VERSION:      # acrescenta exemplos novos, sem mexer nos teus
                 for k, v in DEFAULT_CONFIGS.items():
                     cfgs.setdefault(k, json.loads(json.dumps(v)))
