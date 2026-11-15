@@ -6,7 +6,7 @@ import streamlit as st
 
 from sirfa import cadeia as cd, ligacao as lg
 from sirfa.parametros import det_gama
-from ui import estado
+from ui import estado, relatorio
 
 g = estado.globais()
 tx, rx = estado.cadeias(g)
@@ -93,6 +93,27 @@ for j, f in enumerate(fs):
         OK if st_p >= g.snr_min else (AV if st_t >= g.snr_min else FALHA),
         f"B = {A['b_ghz']:g} GHz, NF {fraco['nf']['typ']:.2f} dB")
 
+# ---------------------------------------------------------------- RX em toda a banda
+V = estado.varrimento_rx(g)
+fb = f"{V['f'][0]:g}–{V['f'][-1]:g}"
+n_f = sum(k == nn for k, nn in zip(V["n_ok"], V["n"]))
+mau = [x for x, k, nn in zip(V["f"], V["n_ok"], V["n"]) if k < nn]
+add("RX", f"Banda inteira (passo 0,1 GHz): AGC resolve todo o Pin com o alvo {V['alvo']:+.1f} dBm", fb,
+    f"{n_f} de {len(V['f'])} frequências", "todas", OK if not mau else FALHA,
+    ("falha em " + ", ".join(f"{x:g}" for x in mau[:8]) + (" …" if len(mau) > 8 else "") + " GHz") if mau else "")
+im = int(min(range(len(V["f"])), key=lambda i: V["margem"][i]))
+add("RX", "Banda inteira: margem mín. até ao P1dB (pior caso)", fb, f"{V['margem'][im]:+.1f} dB",
+    f"≥ {g.margem_p1db:g} dB", OK if V["margem"][im] >= g.margem_p1db else FALHA,
+    f"{V['f'][im]:g} GHz — {V['critico'][im]}")
+i_s = int(min(range(len(V["f"])), key=lambda i: V["snr_pior"][i]))
+st_t, st_p = min(V["snr_typ"]), V["snr_pior"][i_s]
+add("RX", "Banda inteira: SNR mín. do sinal fraco (típ. / pior)", fb, f"{st_t:.1f} / {st_p:.1f} dB",
+    f"≥ {g.snr_min:g} dB", OK if st_p >= g.snr_min else (AV if st_t >= g.snr_min else FALHA), f"{V['f'][i_s]:g} GHz")
+add("RX", "Banda inteira: janela de alvos comum", fb,
+    "; ".join(f"{a:+.1f} a {b:+.1f}" for a, b in V["comum"]) + " dBm" if V["comum"] else "nenhuma",
+    "janela não vazia", OK if V["comum"] else AV,
+    "" if V["comum"] else "pode haver alvo que sirva, mas sem margem de tolerância em toda a banda")
+
 # ---------------------------------------------------------------- ligação
 if g.sinal_modo == "radar":
     d = max(g.dist_mm - g.dist_tol_mm, 1.0)
@@ -104,11 +125,11 @@ else:
     add("Ligação", "Campo distante", "—", "—", "—", "—", "Pin definido diretamente (modo «gama»)")
 
 df = pd.DataFrame(linhas)
-n_f, n_a = (df["Estado"] == FALHA).sum(), (df["Estado"] == AV).sum()
+n_fl, n_a = (df["Estado"] == FALHA).sum(), (df["Estado"] == AV).sum()
 c = st.columns(3)
 c[0].metric("Cumpre", int((df["Estado"] == OK).sum()))
 c[1].metric("Atenção", int(n_a))
-c[2].metric("Não cumpre", int(n_f))
+c[2].metric("Não cumpre", int(n_fl))
 for grp in ("TX", "RX", "Ligação"):
     st.markdown(f"**{grp}**")
     st.dataframe(df[df["Grupo"] == grp].drop(columns="Grupo"), width="stretch", hide_index=True)
@@ -120,3 +141,15 @@ if avisos:
     st.markdown("**Avisos sobre os dados**")
     for a in avisos:
         st.caption("⚠ " + a)
+
+# ---------------------------------------------------------------- exportação
+st.markdown("**Exportar para o relatório**")
+st.caption("Configuração (com a origem de cada parâmetro), andares e balanço TX, andares RX, verificações, AGC RX "
+           "por Pin nas duas frequências e AGC RX na banda. Os gráficos descarregam-se em PNG no ícone da câmara "
+           "de cada gráfico; o diagrama de blocos em SVG na sua página.")
+tabs = relatorio.tabelas(df)
+c = st.columns(2)
+c[0].download_button("Excel (todas as tabelas)", relatorio.excel(tabs), "sirfa_relatorio.xlsx",
+                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch")
+c[1].download_button("LaTeX (tabelas booktabs, .zip)", relatorio.latex_zip(tabs), "sirfa_tabelas_latex.zip",
+                     "application/zip", width="stretch")

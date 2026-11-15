@@ -12,6 +12,9 @@ from sirfa import componentes as cp
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FICHEIRO = os.path.join(AQUI, "presets.json")
 FICHEIRO_ANTIGO = os.path.join(AQUI, "configs_rx.json")
+# Na Streamlit Community Cloud o repositório fica em /mount/src/<repo> e o disco é apagado a cada reinício
+# ou atualização: o presets.json gravado lá é temporário.
+NA_CLOUD = AQUI.replace("\\", "/").startswith("/mount/src") or bool(os.environ.get("SIRFA_CLOUD"))
 VERSAO = 2
 COLUNAS = ["Bloco", "Etiqueta", "G (dB)", "NF (dB)", "OP1dB (dBm)"]
 

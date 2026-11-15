@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from sirfa import agc, cadeia as cd, ligacao as lg
+from sirfa import agc, cadeia as cd, componentes as cp, ligacao as lg
+
+INF = float("inf")
 from sirfa.parametros import Globais, det_gama
 
 
@@ -28,13 +30,14 @@ def potencia_antena_tx(r_tx: cd.Resultado) -> dict:
     return {k: nv[k][-1] for k in nv}
 
 
-def gama_pin(g: Globais, r_tx: cd.Resultado) -> list[tuple[float, float]]:
-    """(Pin mín., Pin máx.) na antena RX em cada frequência de análise."""
+def gama_pin(g: Globais, r_tx: cd.Resultado, fs=None) -> list[tuple[float, float]]:
+    """(Pin mín., Pin máx.) na antena RX em cada frequência (por omissão as de análise; r_tx nas mesmas)."""
+    fs = freqs(g) if fs is None else list(fs)
     if g.sinal_modo != "radar":
-        return [(g.pin_min, g.pin_max)] * 2
+        return [(g.pin_min, g.pin_max)] * len(fs)
     pt = potencia_antena_tx(r_tx)
     out = []
-    for j, f in enumerate(freqs(g)):
+    for j, f in enumerate(fs):
         d_max = max(g.dist_mm - g.dist_tol_mm, 1.0) / 1000
         d_min = (g.dist_mm + g.dist_tol_mm) / 1000
         p_hi = float(lg.pin_rx(pt["max"][j], g.g_ant_max, f, g.rcs_max, d_max, g.iso_ant))
@@ -128,4 +131,57 @@ def nos_por_linha(res: cd.Resultado, linhas: list[dict], p_in: dict | None, prim
         nm = (r.get("Etiqueta") or r["Bloco"])
         out.append({"n": n, "nome": f"saída de {nm}", "P": {k: nv[k][idx] for k in nv}})
         n += 1
+    return out
+
+
+def freqs_banda(g: Globais, passo: float = 0.1) -> np.ndarray:
+    lo, hi = sorted((g.f1, g.f2))
+    return np.round(np.arange(lo, hi + passo / 2, passo), 3)
+
+
+def varrimento_rx(rx: list[dict], tx: list[dict], g: Globais, alvo: float, passo: float = 0.1) -> dict:
+    """AGC RX em toda a banda entre f1 e f2, com o alvo do detetor que o AGC usa (um só valor).
+
+    Para cada frequência: janela de alvos possível, pontos de Pin resolvidos, margem mínima até ao P1dB
+    (pior caso), SNR do sinal mais fraco e leitura do detetor nos extremos de Pin. As combinações
+    (estado dos ATT × LNA com bypass) são analisadas de uma vez em todas as frequências."""
+    fs = freqs_banda(g, passo)
+    b = banda_ruido(g)
+    ktb = cd.ktb_dbm(b)
+    lna = [False, True] if cd.tem(rx, *cp.GRUPOS_LNA) else [False]
+    atts = cp.ATT_ESTADOS if cd.tem(rx, "HMC425A") else [0.0]
+    n_att = cd.n_atenuadores(rx)
+    combos = []
+    for byp in lna:
+        for a in atts:
+            r = cd.analisar(rx, fs, cd.Estado(att=a, caminho=g.caminho_rx, lna_bypass=byp, erro_att_tipico=False))
+            m = r.marg0 if r.n else np.full((1, len(fs)), INF)
+            i = np.argmin(m, axis=0)
+            combos.append((a, byp, r, m[i, np.arange(len(fs))], [r.andares[k].nome if r.n else "—" for k in i]))
+    gamas = gama_pin(g, cd.analisar(tx, fs, estado_tx(g)), fs)
+    dmin, dmax = (np.asarray(x, float) for x in det_gama(g, fs))
+    out = {k: [] for k in ("janela", "n_ok", "n", "margem", "critico", "snr_typ", "snr_pior", "det_fraco",
+                           "det_forte", "att_max", "pin")}
+    for j, f in enumerate(fs):
+        cands = [{"att": a, "att_total": a * n_att, "lna_bypass": byp,
+                  "g": {k: float(v[j]) for k, v in r.g_tot.items()},
+                  "nf": {k: float(v[j]) for k, v in r.nf_tot.items()}, "ktb": ktb,
+                  "marg0": float(m0[j]), "critico": crit[j]} for a, byp, r, m0, crit in combos]
+        pins = grelha_pin(*gamas[j])
+        dmn, dmx = float(dmin[j]), float(dmax[j])
+        res = agc.agc_rx(cands, pins, alvo, dmn, dmx, g.tol, None, g.regra_bypass, g.margem_p1db)
+        k_m = int(np.argmin([x["margem"] for x in res]))
+        out["janela"].append(agc.janela_alvo(cands, pins, dmn, dmx, g.tol, g.margem_p1db, passo=0.1))
+        out["n_ok"].append(sum(x["estado"].startswith("OK") for x in res))
+        out["n"].append(len(res))
+        out["margem"].append(res[k_m]["margem"])
+        out["critico"].append(f"{res[k_m]['critico']} (Pin {res[k_m]['pin']:+g} dBm)")
+        out["snr_typ"].append(res[0]["snr"]["typ"])
+        out["snr_pior"].append(res[0]["snr"]["pior"])
+        out["det_fraco"].append(res[0]["det"]["min"])
+        out["det_forte"].append(res[-1]["det"]["max"])
+        out["att_max"].append(max(x["att"] for x in res))
+        out["pin"].append(gamas[j])
+    out.update(f=fs.tolist(), det_min=dmin.tolist(), det_max=dmax.tolist(), alvo=alvo, b_ghz=b,
+               comum=agc.intersetar(*out["janela"]) if all(out["janela"]) else [])
     return out

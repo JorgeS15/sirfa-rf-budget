@@ -81,3 +81,16 @@ def grelha_tx(caminho: str, g: Globais | None = None) -> dict:
     g = g or globais()
     tx, _ = cadeias(g)
     return _grelha_tx(_k(tx), caminho, g.adf_suave)
+
+
+@st.cache_data(show_spinner="A calcular o AGC RX em toda a banda…", max_entries=32)
+def _varrimento_rx(rx_json: str, tx_json: str, g_json: str, alvo: float, passo: float):
+    return an.varrimento_rx(json.loads(rx_json), json.loads(tx_json), de_dict(json.loads(g_json)), alvo, passo)
+
+
+def varrimento_rx(g: Globais | None = None, passo: float = 0.1) -> dict:
+    """AGC RX de f1 a f2 com o alvo comum do AGC (o das frequências de análise; o de f1 se forem diferentes)."""
+    g = g or globais()
+    tx, rx = cadeias(g)
+    alvo = float(agc_rx(g)["alvos"][0])
+    return _varrimento_rx(_k(rx), _k(tx), _k(para_dict(g)), alvo, passo)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from sirfa import componentes as cp
+from sirfa import VERSAO, componentes as cp
 from sirfa.parametros import META, Globais
 from ui import estado
 
@@ -136,4 +136,6 @@ def render() -> Globais:
                 alvo_modo=alvo_modo, alvo_manual=alvo_man, tol=tol, margem_p1db=marg, regra_bypass=regra,
                 bp_lo=bpl, bp_hi=bph, bw_bypass=bwb, snr_min=snr, mostrar_valores=mostrar)
     ss["globais"] = g
+    sb.caption(f"SIRFA · versão {VERSAO} · [histórico de alterações]"
+               "(https://github.com/JorgeS15/sirfa-rf-budget/blob/main/CHANGELOG.md)")
     return g

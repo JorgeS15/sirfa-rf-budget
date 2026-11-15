@@ -55,6 +55,7 @@ paginas = [
     st.Page("paginas/balanco.py", title="Balanço"),
     st.Page("paginas/resposta_tx.py", title="Resposta TX"),
     st.Page("paginas/agc_rx.py", title="AGC RX"),
+    st.Page("paginas/banda_rx.py", title="AGC RX na banda"),
     st.Page("paginas/ruido_rx.py", title="Ruído e compressão RX"),
     st.Page("paginas/ligacao.py", title="Ligação pelo ar"),
     st.Page("paginas/verificacoes.py", title="Verificações"),

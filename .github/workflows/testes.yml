@@ -1,0 +1,23 @@
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependências
+        run: pip install -r requirements.txt pyflakes
+      - name: Verificação estática (pyflakes)
+        run: python -m pyflakes app.py sirfa ui paginas tests
+      - name: Regressão numérica (modelo vs. valores de referência)
+        run: python tests/test_regressao.py
+      - name: Todas as páginas abrem sem erros
+        run: python tests/smoke_paginas.py

@@ -31,7 +31,8 @@ with c[1]:
 with c[2]:
     st.markdown("**3. Analisar**")
     st.markdown("Cada página responde a uma pergunta (ver tabela abaixo). A página *Verificações* junta os "
-                "critérios do projeto com o valor calculado, o limite e se cumpre.")
+                "critérios do projeto com o valor calculado, o limite e se cumpre, e exporta as tabelas "
+                "(Excel e LaTeX) para o relatório.")
 
 st.subheader("Páginas")
 st.markdown("""
@@ -41,6 +42,7 @@ st.markdown("""
 | Balanço | Que potência há em cada interface, com o sinal forte e com o fraco? |
 | Resposta TX | Como varia a potência de saída entre 4 e 8 GHz, e o AGC TX consegue mantê-la constante? |
 | AGC RX | Para cada potência na antena RX, que estado dos atenuadores põe o detetor no alvo — e há um alvo que sirva para todo o Pin? |
+| AGC RX na banda | E entre f1 e f2 — o mesmo alvo serve em toda a banda, ou há frequências onde falha? |
 | Ruído e compressão RX | Qual a figura de ruído, a SNR e a margem até à compressão de cada cadeia RX? |
 | Ligação pelo ar | Quanto sinal volta da tag em função da distância, e quanto contraste têm as ressonâncias? |
 | Verificações | O conjunto cumpre os critérios do projeto? |

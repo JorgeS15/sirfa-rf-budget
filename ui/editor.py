@@ -11,10 +11,31 @@ from sirfa import componentes as cp, presets as ps
 from ui import estado
 
 
+# As colunas numéricas vão como texto: o editor do Streamlit escreve «None» nas células numéricas vazias,
+# e aqui uma célula vazia tem significado (NF vazia = passivo; OP1dB vazio = linear).
+_NUM = r"^\s*[-+−]?\d+([.,]\d+)?\s*$"
+
+
+def _txt(v) -> str:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return ""
+    return "" if x != x else f"{x:g}"
+
+
+def _num(v):
+    s = str(v or "").strip().replace(",", ".").replace("−", "-")
+    try:
+        return float(s) if s else None
+    except ValueError:
+        return None
+
+
 def _df(linhas: list[dict]) -> pd.DataFrame:
     df = pd.DataFrame(linhas, columns=ps.COLUNAS)
     for k in ps.COLUNAS[2:]:
-        df[k] = pd.to_numeric(df[k], errors="coerce").astype(float)
+        df[k] = df[k].map(_txt).astype(str)
     df["Etiqueta"] = df["Etiqueta"].fillna("")
     df.insert(0, "Pos.", range(1, len(df) + 1))
     return df
@@ -23,6 +44,8 @@ def _df(linhas: list[dict]) -> pd.DataFrame:
 def _linhas(df: pd.DataFrame, permitidos: list[str]) -> list[dict]:
     d = df.copy()
     d["Pos."] = pd.to_numeric(d["Pos."], errors="coerce")
+    for k in ps.COLUNAS[2:]:
+        d[k] = d[k].map(_num)
     d["_o"] = range(len(d))
     d = d.sort_values(["Pos.", "_o"], na_position="last").drop(columns=["_o", "Pos."])
     return ps.limpar(d.to_dict("records"), permitidos)
@@ -47,9 +70,10 @@ def render(lado: str) -> None:
             "Pos.": st.column_config.NumberColumn("Pos.", min_value=0, step=1, width="small"),
             "Bloco": st.column_config.SelectboxColumn("Bloco", options=permitidos, required=True, width="large"),
             "Etiqueta": st.column_config.TextColumn("Etiqueta", width="medium"),
-            "G (dB)": st.column_config.NumberColumn("G (dB)", help="Perda = negativo. Só peças genéricas."),
-            "NF (dB)": st.column_config.NumberColumn("NF (dB)", help="Vazio = passivo (NF = perda)."),
-            "OP1dB (dBm)": st.column_config.NumberColumn("OP1dB (dBm)", help="Vazio = linear."),
+            "G (dB)": st.column_config.TextColumn("G (dB)", validate=_NUM, default="",
+                                                  help="Perda = negativo. Só peças genéricas."),
+            "NF (dB)": st.column_config.TextColumn("NF (dB)", validate=_NUM, default="", help="Vazio = passivo (NF = perda)."),
+            "OP1dB (dBm)": st.column_config.TextColumn("OP1dB (dBm)", validate=_NUM, default="", help="Vazio = linear."),
         })
     novas = _linhas(ed, permitidos)
     if novas != ps.limpar(p[lado][nome], permitidos):
@@ -58,12 +82,18 @@ def render(lado: str) -> None:
         ss["presets_sujos"] = True
         st.rerun()
 
+    if ps.NA_CLOUD:
+        st.warning("**App na Streamlit Cloud:** o ficheiro presets.json apaga-se quando a app reinicia ou é "
+                   "atualizada. Para não perderes os teus presets, usa «Exportar todos os presets (JSON)» e, "
+                   "depois de um reinício, «Importar». Para tornar um preset permanente, tem de ir para o "
+                   "repositório (sirfa/presets.py).")
     c = st.columns([2, 1, 1, 1, 1, 1])
     novo = c[0].text_input("Nome", key=f"nome_{lado}", placeholder="nome para «Guardar como» / «Renomear»",
                            label_visibility="collapsed")
     msg = None
     if c[1].button("Guardar", key=f"b_save_{lado}", disabled=not ss.get("presets_sujos")):
-        msg = ps.guardar(p) or "Guardado em presets.json."
+        msg = ps.guardar(p) or ("Guardado em presets.json (temporário na Cloud: exporta o JSON)." if ps.NA_CLOUD
+                                 else "Guardado em presets.json.")
         ss["presets_sujos"] = False
     if c[2].button("Guardar como", key=f"b_new_{lado}"):
         nm = (novo or "").strip()

@@ -4,7 +4,7 @@ import sys
 
 from streamlit.testing.v1 import AppTest
 
-PAGINAS = ["inicio", "diagrama", "balanco", "resposta_tx", "agc_rx", "ruido_rx", "ligacao", "verificacoes", "fontes"]
+PAGINAS = ["inicio", "diagrama", "balanco", "resposta_tx", "agc_rx", "banda_rx", "ruido_rx", "ligacao", "verificacoes", "fontes"]
 falhas = 0
 for p in PAGINAS:
     at = AppTest.from_file("../app.py", default_timeout=180)
