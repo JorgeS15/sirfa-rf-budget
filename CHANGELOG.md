@@ -3,6 +3,13 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.1.1] - 2026-11-15
+
+### Fixed
+- Na Streamlit Cloud, depois de uma atualização, a app usava módulos antigos ainda em memória
+  (`AttributeError` em `ps.NA_CLOUD` e `estado.varrimento_rx`). Agora um módulo importado por uma versão
+  anterior é sempre recarregado, e os que dependem dele também.
+
 ## [1.1.0] - 2026-11-15
 
 ### Added

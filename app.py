@@ -17,28 +17,30 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-_MODULOS = ["sirfa.componentes", "sirfa.ligacao", "sirfa.parametros", "sirfa.presets", "sirfa.cadeia",
+_MODULOS = ["sirfa", "sirfa.componentes", "sirfa.ligacao", "sirfa.parametros", "sirfa.presets", "sirfa.cadeia",
             "sirfa.agc", "sirfa.analise", "ui.graficos", "ui.estado", "ui.diagrama", "ui.editor",
-            "ui.barra_lateral"]
+            "ui.relatorio", "ui.barra_lateral"]
 
 
 def _recarregar_modulos_alterados() -> None:
     """Recarrega os módulos do projeto cujo ficheiro mudou desde que foram importados (o Streamlit
     volta a correr as páginas, mas não os módulos já importados — após um git pull ficariam antigos)."""
-    for nome in _MODULOS:
+    em_cadeia = False                            # recarregado um módulo, recarregam-se os que vêm depois
+    for nome in _MODULOS:                        # (podem ter feito «from x import y» do antigo)
         mod = sys.modules.get(nome)
         if mod is None or not getattr(mod, "__file__", None):
             continue
-        if not hasattr(mod, "_carregado_em"):
-            mod._carregado_em = time.time()      # 1.º import nesta sessão do servidor
-            continue
+        # Sem marca = importado por uma versão anterior deste app.py (ou antes de ele correr): não se sabe
+        # de quando é, por isso recarrega-se uma vez. Os módulos vão por ordem de dependência.
         try:
-            alterado = os.path.getmtime(mod.__file__) > mod._carregado_em
+            alterado = (em_cadeia or not hasattr(mod, "_carregado_em")
+                        or os.path.getmtime(mod.__file__) > mod._carregado_em)
         except OSError:
             continue
         if alterado:
             mod = importlib.reload(mod)
             mod._carregado_em = time.time()
+            em_cadeia = True
 
 
 _recarregar_modulos_alterados()
