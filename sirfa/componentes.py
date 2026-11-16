@@ -104,6 +104,9 @@ def _hmc8410_tabela(f) -> dict:
 _PMA_F = [2.0, 4.0, 8.0, 10.0]
 _PMA = {"g_min": [20.0, 20.0, 20.3, 20.3], "g_typ": [22.6, 22.6, 23.1, 21.6], "g_max": [24.4, 24.3, 24.9, 24.9],
         "nf_typ": [1.0, 1.1, 1.2, 2.1], "op_typ": [22.9, 22.0, 19.8, 16.6]}
+# LFCW-8700+: último ponto da tabela «Typical Performance Data» (ver dados/gerar_curvas.py). Até aqui o
+# filtro quase não atenua; a rejeição fora da banda não está modelada.
+LPF_ULTIMO_F_GHZ, LPF_ULTIMO_IL_DB = 10.1, 2.08
 _PDR_F = [3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
 _PDR_IL = [5.70, 5.68, 5.64, 5.68, 5.80, 5.89, 5.87]
 

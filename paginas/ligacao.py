@@ -1,6 +1,5 @@
 """Página «Ligação pelo ar»: equação do radar TX → TAG → RX, campo distante e contraste das ressonâncias."""
 
-import math
 
 import numpy as np
 import pandas as pd
@@ -112,27 +111,25 @@ prof = cc[1].slider("Profundidade da ressonância na RCS (dB)", 0.0, 40.0, float
 iso_t = cc[2].number_input("Isolamento a testar (dB, 0 = o da barra lateral)", 0.0, 120.0, 0.0, 1.0, key="lg_iso",
                            help="Sem medidas no projeto, qualquer valor é uma hipótese.")
 iso_c = iso_t if iso_t > 0 else iso
-gant = (g.g_ant_max + g.g_ant_min) / 2
 rows_c = []
-for j, f in enumerate(fs):
-    gr_t, nf_t = float(r_rx.g_tot["typ"][j]), float(r_rx.nf_tot["typ"][j])
-    ruido = ktb + nf_t + gr_t
-    p_t = float(pt["typ"][j])
-    tag_off = p_t + float(lg.perda_radar_db(gant, gant, f, rcs_off, g.dist_mm / 1000))
-    tag_on = tag_off - prof
-    fuga = p_t - iso_c if iso_c else -math.inf
-    off = float(lg.psum_db(tag_off + gr_t, fuga + gr_t, ruido))
-    on = float(lg.psum_db(tag_on + gr_t, fuga + gr_t, ruido))
-    rows_c.append({"Freq. (GHz)": f"{f:g}", "G antenas (dBi)": f"{gant:g}",
+C = an.contraste(g, r_tx, r_rx.nf_tot["typ"], rcs_off, prof, iso_c or 0.0)
+for j, (f, c_) in enumerate(zip(fs, C)):
+    gr_t = float(r_rx.g_tot["typ"][j])
+    coer = c_["coerente"]
+    rows_c.append({"Freq. (GHz)": f"{f:g}", "G antenas (dBi)": f"{c_['g_ant']:g}",
                    "Isolamento (dB)": f"{iso_c:g}" if iso_c else "não considerado",
-                   "Tag fora da ressonância, antena RX (dBm)": f"{tag_off:+.1f}",
-                   "Tag no fundo, antena RX (dBm)": f"{tag_on:+.1f}",
-                   "Acoplamento direto, antena RX (dBm)": f"{fuga:+.1f}" if iso_c else "—",
-                   "Ruído no detetor (dBm)": f"{ruido:+.1f}",
-                   "Mergulho visível no detetor (dB)": f"{off - on:.1f}",
-                   "Perdido (dB)": f"{prof - (off - on):.1f}"})
+                   "Tag fora da ressonância, antena RX (dBm)": f"{c_['tag_off']:+.1f}",
+                   "Tag no fundo, antena RX (dBm)": f"{c_['tag_on']:+.1f}",
+                   "Acoplamento direto, antena RX (dBm)": f"{c_['fuga']:+.1f}" if iso_c else "—",
+                   "Ruído no detetor (dBm)": f"{c_['ruido'] + gr_t:+.1f}",
+                   "Mergulho visível no detetor (dB)": f"{c_['visivel']:.1f}",
+                   "Perdido (dB)": f"{c_['perdido']:.1f}",
+                   "Extremos com fase (dB)": f"{coer[0]:+.1f} a {coer[1]:+.1f}" if coer else "—",
+                   "Isolamento para não perder mergulho (dB)": f"≥ {c_['iso_necessario']:.0f}"})
 st.dataframe(pd.DataFrame(rows_c), width="stretch", hide_index=True)
 st.caption(f"Ruído = kT₀B + NF + G (B = {b_ghz:g} GHz, cadeia RX com os atenuadores escolhidos acima). "
-           "G antenas = média dos casos máx./mín. Soma de potências (fases desconhecidas): com fases em oposição "
-           "o mergulho pode até inverter-se. Um detetor de potência (AD8318) mede só a magnitude; subtrair o fundo "
+           "G antenas = média dos casos máx./mín. «Mergulho visível» = soma de potências (fases desconhecidas, valor "
+           "médio). «Extremos com fase» = acoplamento direto em fase / em oposição com o retorno da tag, sem ruído: "
+           "negativo = mergulho invertido. «Isolamento para não perder mergulho» = acoplamento direto 10 dB abaixo "
+           "do fundo da ressonância. Um detetor de potência (AD8318) mede só a magnitude; subtrair o fundo "
            "medido sem tag (como no DWFP) ou time-gating (Amorim 2019) exigem fase.")

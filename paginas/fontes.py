@@ -87,5 +87,11 @@ with t4:
 - **Detetor TX** na porta acoplada do FPC06152; não há switch RX/TX nem fuga por esse caminho.
 - **Bias-tees e proteções** com a perda escrita na tabela (0 dB enquanto a peça não está escolhida).
 - **Ruído:** banda B = banda do filtro RX (ou a de bypass); temperatura de referência T₀ = 290 K.
+- **Acoplamento direto entre antenas:** com o isolamento a 0 não é considerado, e as verificações marcam o
+  mergulho visível como «por calcular». Quando é dado, soma-se em potência (valor médio) e mostram-se também
+  os extremos com fase (em fase / em oposição), porque as duas ondas têm a mesma frequência e interferem.
+- **Desadaptação:** calculada, mas não incluída nos limites de pior caso (aparece nas verificações como
+  incerteza). Perdas das pistas e conectores não estão modeladas.
+- **Filtros:** só a perda na banda de passagem; a rejeição fora dela (harmónicas) não está modelada.
 - **Equação do radar** só válida em campo distante; abaixo de máx(2D²/λ, λ) os valores são indicativos.
 """)

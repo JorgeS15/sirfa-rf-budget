@@ -19,5 +19,7 @@ jobs:
         run: python -m pyflakes app.py sirfa ui paginas tests
       - name: Regressão numérica (modelo vs. valores de referência)
         run: python tests/test_regressao.py
+      - name: Modelo contra valores calculados à mão e conclusões do projeto
+        run: python tests/test_modelo.py
       - name: Todas as páginas abrem sem erros
         run: python tests/smoke_paginas.py

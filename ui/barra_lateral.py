@@ -85,6 +85,11 @@ def render() -> Globais:
                                  help=_h("d_ant_mm"))
         iso = c[1].number_input("Isolamento TX→RX (dB)", 0.0, 120.0, D.iso_ant, 1.0, key="g_iso_ant",
                                 help=_h("iso_ant"))
+        cmin = st.number_input("Mergulho mínimo visível no detetor (dB)", 0.0, 40.0, D.contraste_min, 1.0,
+                               key="g_contraste_min", help=_h("contraste_min"))
+        if iso <= 0:
+            st.caption("⚠ Isolamento a 0 = acoplamento direto entre antenas **não considerado**. Sem este "
+                       "valor (medido) não se sabe se as ressonâncias chegam ao detetor.")
 
     with sb.expander("Detetor AD8318 (gama de entrada)", expanded=False):
         c = st.columns(2)
@@ -132,7 +137,7 @@ def render() -> Globais:
     g = Globais(tx_preset=tx_preset, rx_preset=rx_preset, f1=f1, f2=f2, nivel_adf=nivel, att_tx=att_tx,
                 caminho_tx=cam_tx, adf_suave=suave, caminho_rx=cam_rx, sinal_modo=modo, pin_min=pmin, pin_max=pmax,
                 dist_mm=dist, dist_tol_mm=tol_d, g_ant_max=gmax, g_ant_min=gmin, rcs_max=rmax, rcs_min=rmin,
-                d_ant_mm=dant, iso_ant=iso, det1_min=d1a, det1_max=d1b, det2_min=d2a, det2_max=d2b,
+                d_ant_mm=dant, iso_ant=iso, contraste_min=cmin, det1_min=d1a, det1_max=d1b, det2_min=d2a, det2_max=d2b,
                 alvo_modo=alvo_modo, alvo_manual=alvo_man, tol=tol, margem_p1db=marg, regra_bypass=regra,
                 bp_lo=bpl, bp_hi=bph, bw_bypass=bwb, snr_min=snr, mostrar_valores=mostrar)
     ss["globais"] = g

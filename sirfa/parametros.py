@@ -36,6 +36,7 @@ class Globais:
     rcs_min: float = -55.0
     d_ant_mm: float = 30.0
     iso_ant: float = 0.0              # 0 = acoplamento direto não considerado
+    contraste_min: float = 10.0       # mergulho mínimo que tem de chegar ao detetor
     # Detetor AD8318 (gama de entrada) nas duas frequências
     det1_min: float = -60.0
     det1_max: float = -2.0
@@ -75,6 +76,8 @@ META = {
     "rcs_min": ("RCS da tag (caso mín.)", "dBsm", "UCR 2016, Fig. 5: −50 a −55 dBsm no fundo das ressonâncias."),
     "d_ant_mm": ("Maior dimensão da antena", "mm", "Estimativa, para o limite de campo distante."),
     "iso_ant": ("Isolamento antena TX → antena RX", "dB", "A medir; 0 = acoplamento direto não considerado."),
+    "contraste_min": ("Mergulho mínimo visível no detetor", "dB", "Hipótese de trabalho: abaixo disto a "
+                      "ressonância confunde-se com a ondulação da cadeia. A rever com medições."),
     "det1_min": ("AD8318 — entrada mín. (f1)", "dBm", "Datasheet: −60 dBm a 3,6 GHz (±1 dB)."),
     "det1_max": ("AD8318 — entrada máx. (f1)", "dBm", "Datasheet: −2 dBm a 3,6 GHz."),
     "det2_min": ("AD8318 — entrada mín. (f2)", "dBm", "Datasheet: −55 dBm a 8 GHz (±3 dB)."),

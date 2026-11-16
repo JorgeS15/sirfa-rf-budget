@@ -4,7 +4,7 @@
 import pandas as pd
 import streamlit as st
 
-from sirfa import cadeia as cd, ligacao as lg
+from sirfa import analise as an, cadeia as cd, componentes as cp, ligacao as lg
 from sirfa.parametros import det_gama
 from ui import estado, relatorio
 
@@ -52,6 +52,24 @@ for lat in r_tx.laterais():
             f"{dmn:+g} a {dmx:+g} dBm", OK if ok else FALHA)
 if not r_tx.laterais():
     add("TX", "Detetor TX (porta acoplada)", "—", "—", "—", AV, "a cadeia TX não tem acoplador com saída lateral")
+if r_tx.fonte is not None:
+    plano = an.tx_plano_garantido(estado.grelha_tx(g.caminho_tx, g))
+    add("TX", "Nível máx. que o AGC TX mantém plano de 4 a 8 GHz (típ. / pior caso; informativo)", "4–8",
+        f"{plano['typ'][0]:+.1f} / {plano['min'][0]:+.1f} dBm", "—", "—",
+        f"limitado em {plano['typ'][1]:g} GHz (típ.) e {plano['min'][1]:g} GHz (pior caso); um alvo acima do "
+        "pior caso pode não ser atingido por todas as placas")
+if cd.tem(tx, "Filtro comutado") and g.caminho_tx == "filtros":
+    f_lo, f_hi = sorted(fs)
+    lim = cp.LPF_ULTIMO_F_GHZ / 2
+    if f_lo <= lim:
+        add("TX", "2.ª harmónica rejeitada pelo LFCW-8700+", f"{f_lo:g}–{min(f_hi, lim):g}",
+            f"2f = {2 * f_lo:g}–{2 * min(f_hi, lim):g} GHz", f"2f > {cp.LPF_ULTIMO_F_GHZ:g} GHz", AV,
+            f"até {cp.LPF_ULTIMO_F_GHZ:g} GHz o filtro só tira ≤ {cp.LPF_ULTIMO_IL_DB:g} dB (tabela do datasheet); "
+            "o detetor soma a harmónica ao sinal. Rejeição fora da banda não modelada")
+up_tx, dn_tx = r_tx.mismatch
+add("TX", "Incerteza de desadaptação acumulada (informativo)", " / ".join(f"{f:g}" for f in fs),
+    " / ".join(f"+{u:.2f}/{d:.2f} dB" for u, d in zip(up_tx, dn_tx)), "—", "—",
+    "não está incluída nos limites; só pares de blocos com return loss conhecido")
 pa = nv["typ"][-1]
 add("TX", "Potência típica na antena TX (informativo)", " / ".join(f"{f:g}" for f in fs),
     " / ".join(f"{v:+.1f} dBm" for v in pa), "—", "—")
@@ -93,6 +111,12 @@ for j, f in enumerate(fs):
         OK if st_p >= g.snr_min else (AV if st_t >= g.snr_min else FALHA),
         f"B = {A['b_ghz']:g} GHz, NF {fraco['nf']['typ']:.2f} dB")
 
+r_rx0 = estado.analisar(rx, fs, cd.Estado(caminho=g.caminho_rx, erro_att_tipico=False))
+up_rx, dn_rx = r_rx0.mismatch
+add("RX", "Incerteza de desadaptação acumulada (informativo)", " / ".join(f"{f:g}" for f in fs),
+    " / ".join(f"+{u:.2f}/{d:.2f} dB" for u, d in zip(up_rx, dn_rx)), "—", "—",
+    "não está incluída nos limites: uma verificação que cumpre ou falha por menos do que isto não é conclusiva")
+
 # ---------------------------------------------------------------- RX em toda a banda
 V = estado.varrimento_rx(g)
 fb = f"{V['f'][0]:g}–{V['f'][-1]:g}"
@@ -109,6 +133,16 @@ i_s = int(min(range(len(V["f"])), key=lambda i: V["snr_pior"][i]))
 st_t, st_p = min(V["snr_typ"]), V["snr_pior"][i_s]
 add("RX", "Banda inteira: SNR mín. do sinal fraco (típ. / pior)", fb, f"{st_t:.1f} / {st_p:.1f} dB",
     f"≥ {g.snr_min:g} dB", OK if st_p >= g.snr_min else (AV if st_t >= g.snr_min else FALHA), f"{V['f'][i_s]:g} GHz")
+fr = [(x, d - lim_) for x, d, lim_ in zip(V["f"], V["det_fraco"], V["det_min"])]
+x_fr, m_fr = min(fr, key=lambda t: t[1])
+add("RX", "Banda inteira: sinal fraco dentro da gama do detetor (pior caso)", fb, f"margem {m_fr:+.1f} dB ao mínimo",
+    "≥ 0 dB", OK if m_fr >= 0 else FALHA,
+    f"mais apertado em {x_fr:g} GHz" + ("" if m_fr >= 0 else "; falha em "
+                                         + ", ".join(f"{x:g}" for x, m in fr if m < 0)[:60] + " GHz"))
+ft = [(x, lim_ - d) for x, d, lim_ in zip(V["f"], V["det_forte"], V["det_max"])]
+x_ft, m_ft = min(ft, key=lambda t: t[1])
+add("RX", "Banda inteira: sinal forte dentro da gama do detetor (pior caso)", fb, f"margem {m_ft:+.1f} dB ao máximo",
+    "≥ 0 dB", OK if m_ft >= 0 else FALHA, f"mais apertado em {x_ft:g} GHz")
 add("RX", "Banda inteira: janela de alvos comum", fb,
     "; ".join(f"{a:+.1f} a {b:+.1f}" for a, b in V["comum"]) + " dBm" if V["comum"] else "nenhuma",
     "janela não vazia", OK if V["comum"] else AV,
@@ -123,6 +157,25 @@ if g.sinal_modo == "radar":
             OK if d >= ff else FALHA, "R ≥ máx(2D²/λ, λ)")
 else:
     add("Ligação", "Campo distante", "—", "—", "—", "—", "Pin definido diretamente (modo «gama»)")
+    for f, (lo, hi) in zip(fs, an.gama_pin_radar(g, r_tx)):
+        cobre = g.pin_min <= lo and hi <= g.pin_max
+        add("Ligação", "A gama de Pin definida cobre a da equação do radar", f, f"{lo:+.1f} a {hi:+.1f} dBm",
+            f"{g.pin_min:+g} a {g.pin_max:+g} dBm", OK if cobre else AV,
+            "" if cobre else "a equação do radar (antenas, RCS, distância e TX da barra lateral) dá sinais fora "
+                             "da gama usada nas verificações RX; rever a gama ou o ponto de operação TX")
+for c_ in an.contraste(g, r_tx, r_rx0.nf_tot["typ"]):
+    if c_["iso"] is None:
+        add("Ligação", "Mergulho da ressonância visível no detetor", c_["f"], "por calcular",
+            f"≥ {g.contraste_min:g} dB", AV,
+            f"isolamento TX→RX por medir (0 na barra lateral); para não perder mergulho são precisos "
+            f"≥ {c_['iso_necessario']:.0f} dB")
+    else:
+        ok_m, ok_c = c_["visivel"] >= g.contraste_min, c_["coerente"][0] >= g.contraste_min
+        add("Ligação", "Mergulho da ressonância visível no detetor", c_["f"],
+            f"{c_['visivel']:.1f} dB (com fase: {c_['coerente'][0]:+.1f} a {c_['coerente'][1]:+.1f})",
+            f"≥ {g.contraste_min:g} dB", OK if ok_m and ok_c else (AV if ok_m else FALHA),
+            f"de {c_['prof']:g} dB na RCS, isolamento {c_['iso']:g} dB (não perder: ≥ {c_['iso_necessario']:.0f} dB); "
+            "«atenção» = cumpre em média mas não com as fases em oposição")
 
 df = pd.DataFrame(linhas)
 n_fl, n_a = (df["Estado"] == FALHA).sum(), (df["Estado"] == AV).sum()
@@ -133,10 +186,11 @@ c[2].metric("Não cumpre", int(n_fl))
 for grp in ("TX", "RX", "Ligação"):
     st.markdown(f"**{grp}**")
     st.dataframe(df[df["Grupo"] == grp].drop(columns="Grupo"), width="stretch", hide_index=True)
-st.caption("SNR: «atenção» quando o típico cumpre e o pior caso não. Pior caso de SNR = NF máx. com ganhos mín.")
+st.caption("SNR: «atenção» quando o típico cumpre e o pior caso não. Pior caso de SNR = NF máx. com ganhos mín. "
+           "Mergulho visível: valores típicos à distância nominal, RCS máx./mín. e isolamento da barra lateral "
+           "(detalhe e hipóteses na página «Ligação pelo ar»).")
 
-avisos = sorted(set(r_tx.avisos + estado.analisar(rx, fs, cd.Estado(caminho=g.caminho_rx,
-                                                                     erro_att_tipico=False)).avisos))
+avisos = sorted(set(r_tx.avisos + r_rx0.avisos))
 if avisos:
     st.markdown("**Avisos sobre os dados**")
     for a in avisos:

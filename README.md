@@ -37,7 +37,7 @@ sirfa/            modelo, sem Streamlit
   dados/          curvas digitalizadas (curvas_tx.csv, hmc425a_erro.csv)
 ui/               barra lateral, editor, diagrama SVG, gráficos, cache
 paginas/          uma página por tarefa
-tests/            regressão numérica e teste das páginas
+tests/            regressão numérica, modelo contra valores à mão e teste das páginas
 ```
 
 ## Correr localmente
@@ -49,7 +49,7 @@ pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Testes: `python tests/test_regressao.py` e `python tests/smoke_paginas.py` (correm sozinhos no GitHub a
+Testes: `python tests/test_regressao.py`, `python tests/test_modelo.py` e `python tests/smoke_paginas.py` (correm sozinhos no GitHub a
 cada push — separador «Actions»).
 
 Na Streamlit Cloud o `presets.json` é apagado a cada reinício: guarda os presets com «Exportar JSON».

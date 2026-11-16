@@ -107,10 +107,10 @@ def janela_alvo(cands, pins, det_min, det_max, tol=0.5, margem_min=0.0, passo=0.
         if v and ini is None:
             ini = t[i]
         if not v and ini is not None:
-            out.append((float(ini), float(t[i - 1])))
+            out.append((round(float(ini), 4), round(float(t[i - 1]), 4)))
             ini = None
     if ini is not None:
-        out.append((float(ini), float(t[-1])))
+        out.append((round(float(ini), 4), round(float(t[-1]), 4)))
     return out
 
 
@@ -156,7 +156,8 @@ def centro(janela: list[tuple]) -> float | None:
     if not janela:
         return None
     lo, hi = max(janela, key=lambda ab: ab[1] - ab[0])
-    return float(np.floor((lo + hi)) / 2)
+    t = np.floor(lo + hi) / 2                     # centro arredondado a 0,5 dB
+    return float(t) if lo - 1e-9 <= t <= hi + 1e-9 else round((lo + hi) / 2, 2)
 
 
 def diagnostico(cands, pins, det_min, det_max, margem_min=0.0) -> dict:

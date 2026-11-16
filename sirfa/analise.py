@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 
 from sirfa import agc, cadeia as cd, componentes as cp, ligacao as lg
@@ -184,4 +186,42 @@ def varrimento_rx(rx: list[dict], tx: list[dict], g: Globais, alvo: float, passo
         out["pin"].append(gamas[j])
     out.update(f=fs.tolist(), det_min=dmin.tolist(), det_max=dmax.tolist(), alvo=alvo, b_ghz=b,
                comum=agc.intersetar(*out["janela"]) if all(out["janela"]) else [])
+    return out
+
+
+def gama_pin_radar(g: Globais, r_tx: cd.Resultado, fs=None) -> list[tuple[float, float]]:
+    """(Pin mín., Pin máx.) pela equação do radar, qualquer que seja o modo escolhido na barra lateral."""
+    return gama_pin(dataclasses.replace(g, sinal_modo="radar"), r_tx, fs)
+
+
+def contraste(g: Globais, r_tx: cd.Resultado, nf_rx_db, rcs_off: float | None = None,
+              prof: float | None = None, iso: float | None = None) -> list[dict]:
+    """Mergulho visível no detetor em cada frequência de análise (valores típicos, distância nominal,
+    ganho de antena = média dos casos máx./mín.). nf_rx_db: NF típica da cadeia RX por frequência.
+    Por omissão: RCS fora da ressonância = RCS máx., profundidade = RCS máx. − RCS mín., isolamento = o da
+    barra lateral (0 = não considerado)."""
+    rcs_off = g.rcs_max if rcs_off is None else rcs_off
+    prof = g.rcs_max - g.rcs_min if prof is None else prof
+    iso = g.iso_ant if iso is None else iso
+    gant = (g.g_ant_max + g.g_ant_min) / 2
+    pt = potencia_antena_tx(r_tx)["typ"]
+    ktb = cd.ktb_dbm(banda_ruido(g))
+    out = []
+    for j, f in enumerate(freqs(g)):
+        c = lg.contraste_ressonancia(float(pt[j]), gant, f, rcs_off, prof, g.dist_mm / 1000,
+                                     iso if iso and iso > 0 else None, ktb + float(nf_rx_db[j]))
+        c.update(f=f, g_ant=gant, prof=prof, iso=iso if iso and iso > 0 else None,
+                 iso_necessario=lg.isolamento_necessario_db(gant, f, rcs_off, prof, g.dist_mm / 1000))
+        out.append(c)
+    return out
+
+
+def tx_plano_garantido(grelha: dict) -> dict:
+    """Maior nível que o AGC TX consegue manter em TODA a banda das curvas: em cada frequência a melhor
+    combinação (nível do ADF4372 × atenuador) e, entre frequências, a pior. Por caso típ./mín./máx."""
+    out = {}
+    for k in ("typ", "min", "max"):
+        melhor = np.max(grelha["out"][k], axis=0)
+        j = int(np.argmin(melhor))
+        out[k] = (float(melhor[j]), float(grelha["f"][j]))
     return out

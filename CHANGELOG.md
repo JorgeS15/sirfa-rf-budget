@@ -3,6 +3,29 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.2.0] - 2026-11-16
+
+### Added
+- Verificações «Ligação»: mergulho da ressonância visível no detetor com o acoplamento direto entre antenas
+  (soma de potências e extremos com fase) e o isolamento necessário para não o perder. Com o isolamento a 0
+  fica «atenção — por medir» em vez de não aparecer. Novo parâmetro «Mergulho mínimo visível» (10 dB, hipótese).
+- Verificações «Ligação»: em modo «gama definida», compara a gama de Pin escrita com a que a equação do radar dá.
+- Verificações «RX»: sinal fraco/forte dentro da gama do detetor no pior caso em toda a banda (antes só nas
+  duas frequências de análise) e incerteza de desadaptação acumulada.
+- Verificações «TX»: nível máximo que o AGC TX mantém plano de 4 a 8 GHz (típico e pior caso), aviso de que a
+  2.ª harmónica das frequências baixas passa o LFCW-8700+ e incerteza de desadaptação.
+- Página «Ligação pelo ar»: colunas «Extremos com fase» e «Isolamento para não perder mergulho».
+- `tests/test_modelo.py`: Friis, P1dB da cascata, equação do radar, contraste e AGC contra valores calculados
+  à mão, e as conclusões sobre as três cadeias RX com os valores por omissão. Corre no GitHub Actions.
+
+### Changed
+- O cálculo do contraste passou da página para o modelo (`sirfa/ligacao.py`, `sirfa/analise.py`).
+- «Fontes e fórmulas»: pressupostos sobre acoplamento direto, desadaptação e rejeição dos filtros.
+
+### Fixed
+- `agc.centro` podia devolver um alvo fora de uma janela com menos de 0,5 dB.
+- Extremos das janelas do AGC sem ruído de vírgula flutuante (−53,45000000000037 → −53,45).
+
 ## [1.1.1] - 2026-11-15
 
 ### Fixed
