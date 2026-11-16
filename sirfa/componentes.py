@@ -104,9 +104,28 @@ def _hmc8410_tabela(f) -> dict:
 _PMA_F = [2.0, 4.0, 8.0, 10.0]
 _PMA = {"g_min": [20.0, 20.0, 20.3, 20.3], "g_typ": [22.6, 22.6, 23.1, 21.6], "g_max": [24.4, 24.3, 24.9, 24.9],
         "nf_typ": [1.0, 1.1, 1.2, 2.1], "op_typ": [22.9, 22.0, 19.8, 16.6]}
-# LFCW-8700+: último ponto da tabela «Typical Performance Data» (ver dados/gerar_curvas.py). Até aqui o
-# filtro quase não atenua; a rejeição fora da banda não está modelada.
-LPF_ULTIMO_F_GHZ, LPF_ULTIMO_IL_DB = 10.1, 2.08
+# LFCW-8400+ (passa-baixo do filtro comutado desde 16/11/2026): tabela «Typical Performance Data» a +25 °C
+# (minicircuits.com/pages/s-params/LFCW-8400+_VIEW.pdf) até 12,6 GHz; 14 e 16 GHz da tabela do datasheet.
+# Inclui a banda de rejeição, usada na verificação das harmónicas.
+_L84_F = [3.0, 3.5, 4.0, 5.0, 5.1, 5.2, 6.0, 6.1, 6.5, 7.0, 7.5, 8.0, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 9.0, 9.1, 9.2,
+          9.3, 9.4, 9.5, 9.8, 9.9, 10.05, 10.5, 11.0, 11.04, 11.36, 11.8, 12.1, 12.2, 12.6, 14.0, 16.0]
+_L84_IL = [0.48, 0.56, 0.62, 0.66, 0.67, 0.67, 0.72, 0.73, 0.78, 0.85, 0.94, 1.07, 1.21, 1.24, 1.28, 1.32, 1.36,
+           1.40, 1.46, 1.51, 1.56, 1.63, 1.71, 1.80, 2.22, 2.46, 3.00, 7.56, 19.02, 20.12, 30.35, 46.71, 42.54,
+           42.42, 43.19, 49.69, 41.57]
+_L84_RL_F = _L84_F[:27]                       # return loss só na banda de passagem e transição (até 10,05 GHz)
+_L84_RL_IN = [19.53, 17.77, 16.92, 18.86, 19.20, 19.44, 21.18, 21.18, 21.67, 21.56, 20.63, 19.53, 17.83, 17.62,
+              17.31, 17.15, 17.30, 17.91, 18.27, 18.96, 19.84, 21.12, 22.24, 23.67, 19.42, 16.07, 11.64]
+_L84_RL_OUT = [20.70, 18.32, 16.66, 18.11, 18.51, 18.98, 22.43, 23.04, 24.69, 25.04, 23.35, 21.59, 20.08, 19.81,
+               19.62, 19.60, 19.79, 19.93, 19.86, 20.49, 21.09, 22.37, 23.90, 26.16, 25.31, 20.59, 15.33]
+LPF_FILTRO_COMUTADO = "LFCW-8400+"            # passa-baixo usado pelo grupo «Filtro comutado»
+
+
+def lpf_atenuacao_db(f) -> np.ndarray:
+    """Atenuação típica (dB) do passa-baixo do filtro comutado (LFCW-8400+) em f (GHz), incluindo a banda de
+    rejeição. Fora de 3–16 GHz fica o valor da extremidade. Unidade a unidade o corte varia ±5 % (datasheet)."""
+    return np.interp(np.asarray(f, float), _L84_F, _L84_IL)
+
+
 _PDR_F = [3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
 _PDR_IL = [5.70, 5.68, 5.64, 5.68, 5.80, 5.89, 5.87]
 
@@ -171,8 +190,14 @@ PECAS: dict[str, Peca] = {
         "Tabela «Typical Performance Data» (só até 6,4 GHz; acima mantém-se 0,59 dB). Máx.: 1,5 dB "
         "(4,5–9 GHz) / 2,0 dB (4,25–10 GHz); abaixo de 4,25 GHz sem máximo. Corte 3 dB a 3,8 GHz. Linear "
         "(7 W)."),
+    "LFCW-8400+": Peca(
+        "LFCW-8400+ (passa-baixo)", "LFCW-8400+", "pas",
+        "Tabela «Typical Performance Data» a +25 °C (LFCW-8400+_VIEW.pdf), 3–16 GHz, interpolada; return loss "
+        "de entrada e de saída da mesma tabela. Máx. 1,7 dB (DC–8,4 GHz). Corte 3 dB ≈ 9,8–10 GHz (±5 % entre "
+        "unidades); rejeição ≥ 20 dB a partir de ≈ 11 GHz (mín. garantido: 20 dB em 12,2–12,6 GHz, 30 dB em "
+        "12,6–16 GHz). Linear (2,5 W)."),
     "LFCW-8700+": Peca(
-        "LFCW-8700+ (passa-baixo)", "LFCW-8700+", "pas",
+        "LFCW-8700+ (passa-baixo, anterior)", "LFCW-8700+", "pas",
         "Tabela «Typical Performance Data» (3; 6; 8,7; 10,1 GHz, interpolados). Máx. 2,3 dB (DC–8,7 GHz). "
         "Linear (2,5 W)."),
     "FPC06152": Peca(
@@ -194,8 +219,8 @@ PECAS: dict[str, Peca] = {
                      "passivo, NF = perda; OP1dB vazio = linear).", usa_g=True),
     # Grupos (expandem em vários andares)
     "Filtro comutado": Peca(
-        "Filtro comutado (2× ADRF5019: HFCN-3800+ + LFCW-8700+ | bypass)", "Filtro comutado", "grupo",
-        "Caminho «filtros»: ADRF5019 (RF1) → HFCN-3800+ → LFCW-8700+ → ADRF5019 (RF1). Caminho «bypass»: "
+        "Filtro comutado (2× ADRF5019: HFCN-3800+ + LFCW-8400+ | bypass)", "Filtro comutado", "grupo",
+        "Caminho «filtros»: ADRF5019 (RF1) → HFCN-3800+ → LFCW-8400+ → ADRF5019 (RF1). Caminho «bypass»: "
         "ADRF5019 (RF2) → ADRF5019 (RF2). O caminho escolhe-se na barra lateral (TX e RX à parte)."),
     "HMC8410 com bypass": Peca(
         "HMC8410 com bypass (2× ADRF5019)", "HMC8410 c/ bypass", "grupo",
@@ -269,6 +294,12 @@ def avaliar(peca: str, f, nome: str = "", att: float = 0.0, g_tabela=None, nf_ta
             av.append("HFCN-3800+ sem perda máxima especificada abaixo de 4,25 GHz")
         return _passivo(nome, peca, f, il, np.maximum(mx, il), rl_in=curva("hpf_rl_dB", f),
                         rl_out=curva("hpf_rl_dB", f), avisos=av)
+    if peca == "LFCW-8400+":
+        il = lpf_atenuacao_db(f)
+        if np.any(f > 8.4):
+            av.append("LFCW-8400+ sem perda máxima especificada acima de 8,4 GHz")
+        return _passivo(nome, peca, f, il, np.maximum(1.7, il), rl_in=np.interp(f, _L84_RL_F, _L84_RL_IN),
+                        rl_out=np.interp(f, _L84_RL_F, _L84_RL_OUT), avisos=av)
     if peca == "LFCW-8700+":
         il = curva("lpf_il_dB", f)
         return _passivo(nome, peca, f, il, np.maximum(2.3, il), rl_in=curva("lpf_rl_dB", f),

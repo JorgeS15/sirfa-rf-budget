@@ -225,3 +225,20 @@ def tx_plano_garantido(grelha: dict) -> dict:
         j = int(np.argmin(melhor))
         out[k] = (float(melhor[j]), float(grelha["f"][j]))
     return out
+
+
+REJ_HARM_MIN = 20.0     # dB; rejeição típica pedida ao passa-baixo nas harmónicas [assunção de trabalho]
+
+
+def harmonicas_tx(g: Globais, passo: float = 0.01) -> dict:
+    """Rejeição típica do passa-baixo do filtro comutado na 2.ª e 3.ª harmónicas de cada frequência da banda
+    do varrimento (bp_lo a bp_hi): pior valor, onde ocorre e até que frequência fica abaixo de REJ_HARM_MIN."""
+    lo, hi = sorted((g.bp_lo, g.bp_hi))
+    f = np.round(np.arange(lo, hi + passo / 2, passo), 4)
+    out = {"banda": f"{lo:g}–{hi:g}"}
+    for n in (2, 3):
+        rej = cp.lpf_atenuacao_db(n * f) - cp.lpf_atenuacao_db(f)      # relativa à fundamental
+        j = int(np.argmin(rej))
+        mau = f[rej < REJ_HARM_MIN]
+        out[n] = {"rej_min": float(rej[j]), "f_pior": float(f[j]), "f_ate": float(mau.max()) if len(mau) else None}
+    return out

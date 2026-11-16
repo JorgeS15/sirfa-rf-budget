@@ -54,6 +54,18 @@ def test_grupos_e_atenuador():
     assert byp.n == r0.n - 2                                                                # sem os 2 filtros
 
 
+def test_lfcw8400():
+    a = cp.avaliar("LFCW-8400+", [4.0, 8.0])
+    assert perto(-a.G["typ"][0], 0.62) and perto(-a.G["typ"][1], 1.07) and perto(-a.G["min"][1], 1.7)
+    assert cp.LPF_FILTRO_COMUTADO == "LFCW-8400+"
+    r = cd.analisar([{"Bloco": "Filtro comutado"}], [6.0])
+    assert [x.peca for x in r.andares] == ["ADRF5019 RF1", "HFCN-3800+", "LFCW-8400+", "ADRF5019 RF1"]
+    h = an.harmonicas_tx(Globais())
+    # 2 × 4,35 = 8,7 GHz ainda está na banda de passagem (1,32 − ≈0,63 dB); 20 dB só a partir de 2f ≈ 11,06 GHz
+    assert perto(h[2]["f_pior"], 4.35) and h[2]["rej_min"] < 1.0 and 5.4 < h[2]["f_ate"] < 5.6
+    assert h[3]["f_ate"] is None and h[3]["rej_min"] > 30        # 3.ª harmónica (13–24 GHz) sempre rejeitada
+
+
 # ------------------------------------------------------------------ ligação
 def test_radar():
     # 6 + 6 dBi, 4 GHz (λ = 74,95 mm), −25 dBsm, 100 mm:

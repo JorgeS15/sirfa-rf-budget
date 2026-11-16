@@ -92,6 +92,8 @@ with t4:
   os extremos com fase (em fase / em oposição), porque as duas ondas têm a mesma frequência e interferem.
 - **Desadaptação:** calculada, mas não incluída nos limites de pior caso (aparece nas verificações como
   incerteza). Perdas das pistas e conectores não estão modeladas.
-- **Filtros:** só a perda na banda de passagem; a rejeição fora dela (harmónicas) não está modelada.
+- **Filtros:** nas cadeias só entra a perda na banda de passagem. A rejeição do LFCW-8400+ nas harmónicas
+  (tabela típica até 16 GHz) é usada só na verificação das harmónicas do TX; o nível das harmónicas do
+  ADF4372 e a rejeição do HFCN-3800+ não estão modelados.
 - **Equação do radar** só válida em campo distante; abaixo de máx(2D²/λ, λ) os valores são indicativos.
 """)

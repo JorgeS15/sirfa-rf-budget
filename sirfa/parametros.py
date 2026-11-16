@@ -62,7 +62,7 @@ META = {
     "f2": ("Frequência 2", "GHz", "Extremo superior da banda do varrimento."),
     "nivel_adf": ("Nível ADF4372 por saída", "dBm", "Decisão do projeto: −4 / −1 dBm sem indutor shunt."),
     "att_tx": ("Atenuação TX", "dB", "HMC425A, 0–31,5 dB em passos de 0,5 dB."),
-    "caminho_tx": ("Caminho do filtro TX", "", "Filtro comutado: filtros (HFCN-3800+ + LFCW-8700+) ou bypass."),
+    "caminho_tx": ("Caminho do filtro TX", "", "Filtro comutado: filtros (HFCN-3800+ + LFCW-8400+) ou bypass."),
     "adf_suave": ("ADF4372 suavizado", "", "Fig. 13 suavizada a 250 MHz (a ondulação de ~±0,7 dB pode ser da medição)."),
     "caminho_rx": ("Caminho do filtro RX", "", "Filtro comutado RX: filtros ou bypass."),
     "sinal_modo": ("Origem do sinal RX", "", "Gama definida (Pin mín./máx.) ou equação do radar."),

@@ -4,6 +4,7 @@ TX: tem de bater (≤ 0,01 dB) com o tx_freq.compute antigo (valores guardados) 
 RX: compara com o rx_chain.analyse antigo (valores guardados) nas mesmas cadeias. Diferenças conhecidas e aceites:
   - HMC425A no típico inclui agora o erro de atenuação digitalizado (antes, no RX, era nominal);
   - ADRF5019 no pior caso usa 0,8 dB (tabela) em vez do típico (antes, no RX, banda colapsada).
+O filtro comutado é posto com o LFCW-8700+ (o do modelo antigo); o LFCW-8400+ atual é testado em test_modelo.py.
 """
 import json, os, sys
 import numpy as np
@@ -12,6 +13,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, ".."))
 from sirfa import cadeia as cd, componentes as cp  # noqa: E402
 
+cp.LPF_FILTRO_COMUTADO = "LFCW-8700+"   # os valores guardados são do modelo antigo, com o LFCW-8700+
 BASE = json.load(open(os.path.join(AQUI, "regressao_base.json"), encoding="utf-8"))
 TX = [{"Bloco": b} for b in ["ADF4372", "NCR2-113+", "HMC425A", "HMC8410", "Filtro comutado", "FPC06152"]]
 

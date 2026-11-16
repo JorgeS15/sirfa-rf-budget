@@ -3,6 +3,15 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.3.0] - 2026-11-16
+
+### Changed
+- Passa-baixo do filtro comutado (TX e RX): LFCW-8700+ → **LFCW-8400+** (decisão de 16/11/2026). Perda típica
+  da tabela do fabricante a +25 °C (0,62 dB a 4 GHz, 1,07 dB a 8 GHz), máx. 1,7 dB até 8,4 GHz, return loss
+  de entrada e de saída. O LFCW-8700+ fica na biblioteca como peça anterior.
+- Verificações «TX»: o aviso da 2.ª harmónica passou a usar a rejeição típica do LFCW-8400+ (tabela até
+  16 GHz) em toda a banda do varrimento, para a 2.ª e a 3.ª harmónicas, com limite de 20 dB.
+
 ## [1.2.0] - 2026-11-16
 
 ### Added

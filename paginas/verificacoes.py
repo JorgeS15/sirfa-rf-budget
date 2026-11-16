@@ -59,13 +59,15 @@ if r_tx.fonte is not None:
         f"limitado em {plano['typ'][1]:g} GHz (típ.) e {plano['min'][1]:g} GHz (pior caso); um alvo acima do "
         "pior caso pode não ser atingido por todas as placas")
 if cd.tem(tx, "Filtro comutado") and g.caminho_tx == "filtros":
-    f_lo, f_hi = sorted(fs)
-    lim = cp.LPF_ULTIMO_F_GHZ / 2
-    if f_lo <= lim:
-        add("TX", "2.ª harmónica rejeitada pelo LFCW-8700+", f"{f_lo:g}–{min(f_hi, lim):g}",
-            f"2f = {2 * f_lo:g}–{2 * min(f_hi, lim):g} GHz", f"2f > {cp.LPF_ULTIMO_F_GHZ:g} GHz", AV,
-            f"até {cp.LPF_ULTIMO_F_GHZ:g} GHz o filtro só tira ≤ {cp.LPF_ULTIMO_IL_DB:g} dB (tabela do datasheet); "
-            "o detetor soma a harmónica ao sinal. Rejeição fora da banda não modelada")
+    H = an.harmonicas_tx(g)
+    for n_h in (2, 3):
+        h = H[n_h]
+        add("TX", f"{n_h}.ª harmónica: rejeição do {cp.LPF_FILTRO_COMUTADO} ≥ {an.REJ_HARM_MIN:g} dB", H["banda"],
+            f"mín. {h['rej_min']:.1f} dB (em {h['f_pior']:g} GHz → {n_h}f = {n_h * h['f_pior']:g} GHz)",
+            f"≥ {an.REJ_HARM_MIN:g} dB", OK if h["f_ate"] is None else AV,
+            "" if h["f_ate"] is None else
+            f"abaixo de {an.REJ_HARM_MIN:g} dB para f < {h['f_ate']:.2f} GHz; o detetor soma a harmónica ao sinal. "
+            "Típico de um filtro (o do RX volta a aplicá-la); corte ±5 % entre unidades")
 up_tx, dn_tx = r_tx.mismatch
 add("TX", "Incerteza de desadaptação acumulada (informativo)", " / ".join(f"{f:g}" for f in fs),
     " / ".join(f"+{u:.2f}/{d:.2f} dB" for u, d in zip(up_tx, dn_tx)), "—", "—",
