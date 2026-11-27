@@ -90,6 +90,7 @@ for j, (f, cor) in enumerate(zip(fs, gr.COR_F)):
                                            "%{customdata[1]} dB)" + ("<br>LNA com bypass: %{customdata[2]}" if tem_byp
                                                                       else "") + "<extra></extra>"), row=1, col=col)
     fig.add_hrect(y0=dmn, y1=dmx, fillcolor=gr.DET_FILL, line_width=0, layer="below", row=2, col=col)
+    gr.linhas_det(fig, dmn, dmx, row=2, col=col)
     for a_, b_ in A["janelas"][j]:
         fig.add_hrect(y0=a_, y1=b_, fillcolor="rgba(31,78,156,0.07)", line=dict(color="rgba(31,78,156,0.35)",
                       width=1, dash="dot"), layer="below", row=2, col=col)

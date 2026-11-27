@@ -112,6 +112,7 @@ for k, nome in enumerate(comp):
     for j, f in enumerate(fs):
         dmn, dmx = (float(v) for v in det_gama(g, f))
         figc.add_hrect(y0=dmn, y1=dmx, fillcolor=gr.DET_FILL, line_width=0, layer="below", row=3, col=j + 1)
+        gr.linhas_det(figc, dmn, dmx, row=3, col=j + 1)
         figc.add_hline(y=0, line=dict(color="#222", width=1.5, dash="dash"), row=4, col=j + 1)
         figc.add_hline(y=g.snr_min, line=dict(color="#999", dash="dot"), row=2, col=j + 1)
 for rr, t in ((1, "NF total (dB)"), (2, "SNR sinal fraco (dB)"), (3, "Detetor (dBm)"), (4, "Margem P1dB (dB)")):

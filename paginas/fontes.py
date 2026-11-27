@@ -54,8 +54,10 @@ with t1:
         "regra «nf»: menor NF, depois menor atenuação. A *janela* é o conjunto de alvos para os quais isto "
         "acontece em todo o Pin.\n"
         "- *TX*: para cada frequência, nível do ADF4372 × estado do atenuador; erro ≤ 0,3 dB conta como no "
-        "alvo; entre esses prefere −1 dBm e a menor atenuação. *Malha fechada*: cada caso escolhe com a sua "
-        "resposta; *tabela*: códigos do típico aplicados a todos os casos.")
+        "alvo; entre esses prefere −1 dBm e a menor atenuação. *Malha fechada*: cada caso corrige até a "
+        "leitura do detetor TX chegar ao alvo + acoplamento típico (calibração), por isso a saída herda o erro "
+        "do acoplamento (20–22 dB); a exatidão do AD8318 não está incluída. *Tabela*: códigos do típico "
+        "aplicados a todos os casos. A banda mín./máx. desenhada é a envolvente ponto a ponto dos três casos.")
 
 with t2:
     st.markdown("Origem dos valores de cada bloco da biblioteca. As curvas digitalizadas estão em "

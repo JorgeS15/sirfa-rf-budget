@@ -20,7 +20,7 @@ if not tx or tx[0]["Bloco"] != "ADF4372":
     st.warning("A cadeia TX tem de começar no ADF4372.")
     st.stop()
 
-c = st.columns([1.3, 1.6, 1.4, 1.4])
+c = st.columns([1.3, 1.6, 1.3, 1.4, 1.2])
 agc_on = c[0].toggle("AGC TX (saída constante)", value=False, key="rtx_agc",
                      help="Em cada frequência escolhe o nível do ADF4372 e o código do atenuador TX que deixam a "
                           "saída da cadeia (antena) mais perto do alvo. Na prática o firmware mede o detetor TX.")
@@ -28,6 +28,9 @@ comparar = c[1].checkbox("Comparar filtros e bypass", value=False, key="rtx_cmp"
 ver_banda = c[2].checkbox("Banda mín./máx.", value=True, key="rtx_banda")
 ver_mm = c[3].checkbox("Incerteza por desadaptação", value=False, key="rtx_mm",
                        help="Pior caso entre andares adjacentes com return loss conhecido.")
+fixar = c[4].toggle("Fixar escala", value=False, key="rtx_fixar",
+                   help="Congela os eixos Y dos gráficos com os valores atuais, para comparar parâmetros "
+                        "(nível, atenuação, filtro, AGC…) na mesma escala. Os limites podem ser ajustados.")
 caminhos = ["filtros", "bypass"] if comparar else [g.caminho_tx]
 
 grelhas = {p: estado.grelha_tx(p, g) for p in caminhos}
@@ -83,6 +86,36 @@ for p in caminhos:
 
 # gráfico principal: saída + detetor TX
 tem_det = all(R[p]["typ"]["det"] is not None for p in caminhos)
+
+
+def _auto(arrs, passo=5.0):
+    v = np.concatenate([np.ravel(np.asarray(a, float)) for a in arrs if a is not None])
+    v = v[np.isfinite(v)]
+    return [float(passo * np.floor((v.min() - 1) / passo)), float(passo * np.ceil((v.max() + 1) / passo))]
+
+
+_ESC = {"out": [R[p][k]["out"] for p in caminhos for k in ("typ", "min", "max")]
+        + ([np.full(2, alvo)] if agc_on else []),
+        "det": [R[p][k]["det"] for p in caminhos for k in ("typ", "min", "max")] + list(det_gama(g, F))
+        if tem_det else None,
+        "amp": [R[caminhos[0]][k]["amp"] for k in ("typ", "max")]
+        + [grelhas[caminhos[0]]["op1"][k] for k in ("typ", "min")]
+        if R[caminhos[0]]["typ"]["amp"] is not None and grelhas[caminhos[0]]["op1"] is not None else None}
+escala = {}
+if fixar:
+    e = st.columns(6)
+    for i, (nome, rot) in enumerate((("out", "Saída"), ("det", "Detetor"), ("amp", "Amplificador"))):
+        if _ESC[nome] is None:
+            continue
+        for lim, j in (("lo", 0), ("hi", 1)):
+            if f"rtx_y_{nome}_{lim}" not in st.session_state:
+                st.session_state[f"rtx_y_{nome}_{lim}"] = _auto(_ESC[nome])[j]
+        lo = e[2 * i].number_input(f"{rot}: Y mín. (dBm)", step=1.0, key=f"rtx_y_{nome}_lo")
+        hi = e[2 * i + 1].number_input(f"{rot}: Y máx. (dBm)", step=1.0, key=f"rtx_y_{nome}_hi")
+        escala[nome] = [lo, hi] if hi > lo else None
+else:
+    for k in [k for k in st.session_state if str(k).startswith("rtx_y_")]:
+        del st.session_state[k]
 fig = make_subplots(rows=2 if tem_det else 1, cols=1, shared_xaxes=True, vertical_spacing=0.08,
                     row_heights=[0.6, 0.4] if tem_det else [1.0],
                     subplot_titles=("Saída da cadeia TX (antena)", "Detetor TX (porta acoplada)")[:2 if tem_det else 1])
@@ -93,7 +126,7 @@ for p in caminhos:
             continue
         if ver_banda:
             gr.banda(fig, F, R[p]["min"][key], R[p]["max"][key], cor, row, 1, alpha=0.13,
-                     nome=f"{p}: banda mín./máx.", mostrar=row == 1, grupo=f"b{p}")
+                     nome=f"{p}: banda mín./máx.", mostrar=row == 1, grupo=f"b{p}", extra=(R[p]["typ"][key],))
         fig.add_trace(go.Scatter(x=F, y=R[p]["typ"][key], mode="lines", line=dict(color=cor, width=2.5),
                                  name=f"{p}: típico", showlegend=row == 1, legendgroup=f"t{p}",
                                  hovertemplate=f"{p}: %{{y:.2f}} dBm<extra></extra>"), row=row, col=1)
@@ -105,10 +138,7 @@ for p in caminhos:
                                          hoverinfo="skip"), row=1, col=1)
 if tem_det:
     dmn, dmx = det_gama(g, F)
-    fig.add_trace(go.Scatter(x=F, y=dmx, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"),
-                  row=2, col=1)
-    fig.add_trace(go.Scatter(x=F, y=dmn, mode="lines", line=dict(width=0), fill="tonexty", fillcolor=gr.DET_FILL,
-                             name="gama AD8318", hoverinfo="skip"), row=2, col=1)
+    gr.gama_det(fig, F, dmn, dmx, row=2, col=1)
 if agc_on:
     fig.add_hline(y=alvo, line=dict(color="#2e8b57", dash="dash"), annotation_text=f"alvo {alvo:+g} dBm",
                   row=1, col=1)
@@ -118,11 +148,39 @@ if len(ext) and "filtros" in caminhos and cd.tem(tx, "Filtro comutado", "HFCN-38
                   annotation_text="HFCN-3800+ sem dados típicos", annotation_font_size=10, row=1, col=1)
 fig.update_xaxes(title_text="Frequência (GHz)", dtick=0.5, row=2 if tem_det else 1, col=1)
 fig.update_yaxes(title_text="dBm")
+if escala.get("out"):
+    fig.update_yaxes(range=escala["out"], autorange=False, row=1, col=1)
+if tem_det and escala.get("det"):
+    fig.update_yaxes(range=escala["det"], autorange=False, row=2, col=1)
 gr.layout(fig, 720 if tem_det else 480)
 st.plotly_chart(fig, width="stretch")
 st.caption("Banda: cada componente no limite da especificação (ADF4372 ±1 dB, precisão do HMC425A, perdas "
-           "máximas, ganho mínimo, acoplamento 20–22 dB). Típico: curvas dos datasheets e parâmetros S. A gama "
-           "do AD8318 entre f1 e f2 é interpolada [assunção].")
+           "máximas, ganho mínimo, acoplamento 20–22 dB), todos ao mesmo tempo (pior caso aritmético). Típico: "
+           "curvas dos datasheets e parâmetros S. A gama do AD8318 entre f1 e f2 é interpolada [assunção].")
+if agc_on and modo == "fechada":
+    st.caption("Malha fechada: o firmware corrige até a leitura do detetor TX chegar ao alvo convertido com o "
+               "acoplamento **típico**. Nos casos mín./máx. o acoplamento real (20–22 dB) difere do típico, e a "
+               "saída na antena herda essa diferença. A exatidão do próprio AD8318 não está incluída.")
+
+if not agc_on:
+    with st.expander("De onde vem a largura da banda mín./máx.? (contribuição de cada bloco)"):
+        r_ = R[caminhos[0]]["_res"]
+        sel = [4.0, 5.0, 6.0, 7.0, 8.0]
+        idx = [int(np.argmin(np.abs(F - s))) for s in sel]
+        linhas = [{"Bloco": "ADF4372 (fonte)", **{f"{s:g} GHz: típ.−mín. (dB)": r_.fonte["typ"][i] - r_.fonte["min"][i]
+                                                  for s, i in zip(sel, idx)}}]
+        for a in r_.andares:
+            linhas.append({"Bloco": a.nome, **{f"{s:g} GHz: típ.−mín. (dB)": a.G["typ"][i] - a.G["min"][i]
+                                              for s, i in zip(sel, idx)}})
+        tab_c = pd.DataFrame(linhas)
+        tot = {"Bloco": "Total (saída)", **{f"{s:g} GHz: típ.−mín. (dB)": R[caminhos[0]]["typ"]["out"][i]
+                                            - R[caminhos[0]]["min"]["out"][i] for s, i in zip(sel, idx)}}
+        tab_c = pd.concat([tab_c[(tab_c.iloc[:, 1:].abs() > 0.005).any(axis=1)], pd.DataFrame([tot])])
+        st.dataframe(tab_c.style.format(precision=2), width="stretch", hide_index=True)
+        st.caption("A banda inferior soma, em todos os blocos ao mesmo tempo, a diferença entre o típico e o "
+                   "limite do datasheet (perda máxima, ganho mínimo, nível −1 dB do ADF4372). É o pior caso "
+                   "garantido, não o valor esperado de uma placa: na prática os desvios não se somam todos no "
+                   "mesmo sentido.")
 
 if agc_on:
     st.markdown("**Sinais de controlo calculados pelo AGC**")
@@ -168,6 +226,8 @@ if R[caminhos[0]]["typ"]["amp"] is not None:
                                 name="PSAT típ."))
     fa.update_xaxes(title_text="Frequência (GHz)", dtick=0.5)
     fa.update_yaxes(title_text="dBm")
+    if escala.get("amp"):
+        fa.update_yaxes(range=escala["amp"], autorange=False)
     gr.layout(fa, 360)
     st.plotly_chart(fa, width="stretch")
     st.caption("Modelo linear: acima do P1dB a saída real fica abaixo da curva calculada.")

@@ -209,20 +209,30 @@ def grelha_tx(linhas: list[dict], f, caminho: str, adf_suave: bool) -> dict:
 def agc_tx(grelha: dict, alvo: float, modo: str = "fechada", limite_amp: float | None = None) -> dict:
     """Escolhe, por frequência, o nível do ADF4372 e o estado do atenuador TX.
 
-    modo «fechada»: cada caso (típ./mín./máx.) escolhe com a sua própria resposta (mede e corrige).
+    modo «fechada»: o firmware mede o detetor TX (porta acoplada) e corrige até a leitura chegar ao alvo
+                    convertido com o acoplamento TÍPICO (calibração). Cada caso (típ./mín./máx.) escolhe com a
+                    sua própria leitura do detetor, por isso a saída real herda o erro do acoplamento (20–22 dB).
+                    Sem detetor na cadeia, corrige diretamente com a saída.
     modo «tabela» : escolhe com o típico e aplica o mesmo código a todos os casos.
     Erro ≤ 0,3 dB conta como «no alvo»; entre esses prefere −1 dBm e a menor atenuação."""
     combos = grelha["combos"]
     lv = np.array([c[0] for c in combos])
     at = np.array([c[1] for c in combos])
     nf_ = grelha["f"].size
+    det_t, out_t = grelha["det"]["typ"], grelha["out"]["typ"]
+    com_det = not np.isnan(det_t).any()
+    cal = (det_t[0] - out_t[0]) if com_det else np.zeros(nf_)     # leitura do detetor − saída, no típico
     res = {}
     for k in ("typ", "min", "max"):
         ks = "typ" if modo == "tabela" else k
-        o, a_ = grelha["out"][ks], grelha["amp"][ks]
+        if modo == "fechada" and com_det:
+            o, ref = grelha["det"][ks], alvo + cal
+        else:
+            o, ref = grelha["out"][ks], np.full(nf_, alvo)
+        a_ = grelha["amp"][ks]
         idx = np.zeros(nf_, dtype=int)
         for j in range(nf_):
-            e = np.abs(o[:, j] - alvo)
+            e = np.abs(o[:, j] - ref[j])
             e_key = np.where(e <= 0.3, 0.0, np.round(e, 3))
             ok = np.ones(len(combos), bool) if limite_amp is None else a_[:, j] <= limite_amp
             if not ok.any():

@@ -18,14 +18,40 @@ def rgba(cor: str, a: float) -> str:
     return f"rgba({int(h[0:2], 16)}, {int(h[2:4], 16)}, {int(h[4:6], 16)}, {a})"
 
 
-def banda(fig, x, lo, hi, cor, row=None, col=None, alpha=0.15, nome=None, mostrar=False, grupo=None):
-    """Área sombreada entre lo e hi."""
+def banda(fig, x, lo, hi, cor, row=None, col=None, alpha=0.15, nome=None, mostrar=False, grupo=None, extra=()):
+    """Área sombreada entre lo e hi. Usa a envolvente (mín./máx. ponto a ponto, incluindo as curvas em
+    «extra», ex.: o típico), para a área nunca se cruzar quando lo e hi trocam de lado."""
     kw = {} if row is None else dict(row=row, col=col)
+    todas = np.vstack([np.asarray(v, float) for v in (lo, hi, *extra)])
+    lo, hi = np.nanmin(todas, axis=0), np.nanmax(todas, axis=0)
     fig.add_trace(go.Scatter(x=x, y=hi, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip",
                              legendgroup=grupo), **kw)
     fig.add_trace(go.Scatter(x=x, y=lo, mode="lines", line=dict(width=0), fill="tonexty",
                              fillcolor=rgba(cor, alpha), name=nome, showlegend=mostrar and nome is not None,
                              hoverinfo="skip", legendgroup=grupo), **kw)
+
+
+DET_LINHA = dict(color="rgba(46, 139, 87, 0.9)", width=1.2, dash="dash")
+
+
+def gama_det(fig, x, dmn, dmx, row=None, col=None, nome="gama AD8318", mostrar=True):
+    """Gama do AD8318: área verde clara com os limites a tracejado. dmn/dmx escalares ou por frequência."""
+    kw = {} if row is None else dict(row=row, col=col)
+    x = np.asarray(x, float)
+    dmn = np.broadcast_to(np.asarray(dmn, float), x.shape)
+    dmx = np.broadcast_to(np.asarray(dmx, float), x.shape)
+    fig.add_trace(go.Scatter(x=x, y=dmx, mode="lines", line=DET_LINHA, showlegend=False, legendgroup="det",
+                             hovertemplate="limite sup. AD8318: %{y:.1f} dBm<extra></extra>"), **kw)
+    fig.add_trace(go.Scatter(x=x, y=dmn, mode="lines", line=DET_LINHA, fill="tonexty", fillcolor=DET_FILL,
+                             name=nome, showlegend=mostrar, legendgroup="det",
+                             hovertemplate="limite inf. AD8318: %{y:.1f} dBm<extra></extra>"), **kw)
+
+
+def linhas_det(fig, dmn, dmx, row=None, col=None):
+    """Limites do AD8318 a tracejado sobre uma faixa horizontal (add_hrect) já desenhada."""
+    kw = {} if row is None else dict(row=row, col=col)
+    for y in (dmn, dmx):
+        fig.add_hline(y=float(y), line=DET_LINHA, layer="below", **kw)
 
 
 def eixo_estatico(lo: float, hi: float, passo: float = 5.0, folga: float = 2.0) -> list[float]:

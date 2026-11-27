@@ -120,6 +120,7 @@ for j, (f, cor) in enumerate(zip(fs, gr.COR_F)):
     fig.add_hrect(y0=float(dmn), y1=float(dmx), fillcolor=gr.DET_FILL, line_width=0, layer="below",
                   annotation_text=f"AD8318 {float(dmn):g} a {float(dmx):+g}", annotation_position="bottom right",
                   annotation_font_size=10, row=1, col=j + 1)
+    gr.linhas_det(fig, dmn, dmx, row=1, col=j + 1)
 fig.update_yaxes(title_text="Potência (dBm)", row=1, col=1)
 fig.update_xaxes(title_text="Interface")
 gr.layout(fig, 520)

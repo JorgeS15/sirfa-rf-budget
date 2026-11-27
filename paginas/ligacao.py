@@ -60,6 +60,7 @@ for j, f in enumerate(fs):
         dmn, dmx = (float(v) for v in det_gama(g, f))
         fig.add_hrect(y0=dmn, y1=dmx, fillcolor=gr.DET_FILL, line_width=0, layer="below",
                       annotation_text="gama AD8318", annotation_position="top left", row=1, col=j + 1)
+        gr.linhas_det(fig, dmn, dmx, row=1, col=j + 1)
         n_det = ktb + float(r_rx.nf_tot["typ"][j]) + float(r_rx.g_tot["typ"][j])
         fig.add_hline(y=n_det, line=dict(color="#777", dash="dot"), annotation_text=f"ruído {n_det:.1f} dBm",
                       annotation_position="bottom right", row=1, col=j + 1)

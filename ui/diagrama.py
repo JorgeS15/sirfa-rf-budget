@@ -25,12 +25,12 @@ def _ganhos_por_linha(res: cd.Resultado, n_linhas: int) -> list:
     return out
 
 
-def _caixa(x, y, titulo, sub, linha3, tracejado=False, alerta=False, w=W, h=H):
+def _caixa(x, y, titulo, sub, linha3, tracejado=False, alerta=False, w=W, h=H, linha4=""):
     st, fi = (VERM, VERM_L) if alerta else (AZUL, AZUL_L)
     dash = ' stroke-dasharray="5,3"' if tracejado else ""
     t = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{fi}" stroke="{st}" stroke-width="1.4"{dash}/>']
     yy = y + 22
-    for txt, cls in ((titulo, "t"), (sub, "s"), (linha3, "g")):
+    for txt, cls in ((titulo, "t"), (sub, "s"), (linha3, "s" if linha4 else "g"), (linha4, "g")):
         if txt:
             t.append(f'<text x="{x + w / 2}" y="{yy}" class="{cls}">{escape(txt)}</text>')
             yy += 17
@@ -93,8 +93,11 @@ def svg(tx: list[dict], rx: list[dict], r_tx: cd.Resultado, r_rx: cd.Resultado, 
             el.append(_num(x + W + GAP / 2, y_tx + H / 2 - 16, nint))
         if r["Bloco"] == "FPC06152":
             el.append(_seta(x + W / 2, y_tx + H, x + W / 2, y_tx + H + 52, "#7ea6e0"))
-            el.append(_caixa(x, y_tx + H + 54, "Detetor TX", "AD8318", "porta acoplada",
-                             alerta="det_tx" in alertas_tx, h=62))
+            cpl = next((a for a in r_tx.andares if a.lateral), None)
+            l4 = (f"{_fmt(cpl.lateral['G']['typ'][0])} / {_fmt(cpl.lateral['G']['typ'][1])} dB"
+                  if cpl is not None else "")
+            el.append(_caixa(x, y_tx + H + 54, "Detetor TX", "AD8318", "porta acoplada", linha4=l4,
+                             alerta="det_tx" in alertas_tx, h=80 if l4 else 62))
     x_fim_tx = (xs_tx[-1] + W) if xs_tx else x0
     nint += 1
     xa = x_fim_tx + 70

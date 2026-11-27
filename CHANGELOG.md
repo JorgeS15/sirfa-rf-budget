@@ -3,6 +3,24 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.2.0] - 2026-11-27
+
+### Added
+- «Resposta TX»: opção «Fixar escala» que congela os eixos Y (saída, detetor e amplificador) para comparar
+  parâmetros na mesma escala; os limites podem ser ajustados.
+- «Resposta TX» (AGC desligado): tabela com a contribuição de cada bloco para a largura da banda mín./máx.
+- Diagrama de blocos: a caixa do detetor TX mostra o acoplamento típico da porta acoplada a f1 / f2.
+
+### Changed
+- AGC TX em malha fechada: o AGC passa a corrigir pela leitura do detetor TX (alvo convertido com o
+  acoplamento típico), como o firmware fará. Nos casos mín./máx. a saída herda o erro do acoplamento (20–22 dB),
+  por isso o erro ao alvo deixa de ser quase nulo nesses casos.
+- Gama do AD8318 com os limites superior e inferior a tracejado em todos os gráficos.
+
+### Fixed
+- Banda mín./máx. com o AGC TX ligado: a área sombreada cruzava-se quando os casos mín. e máx. trocavam de
+  lado; agora é a envolvente ponto a ponto (inclui o típico).
+
 ## [1.1.1] - 2026-11-15
 
 ### Fixed
