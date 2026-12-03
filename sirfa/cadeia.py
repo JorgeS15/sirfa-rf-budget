@@ -67,8 +67,7 @@ def expandir(linhas: list[dict], est: Estado) -> list[dict]:
                         {"Bloco": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 2", "Grupo": nm}]
             else:
                 out += [{"Bloco": "ADRF5019 RF1", "Etiqueta": f"SW {nm} 1", "Grupo": nm},
-                        {"Bloco": "HFCN-3800+", "Etiqueta": "HFCN-3800+", "Grupo": nm},
-                        {"Bloco": "LFCW-8700+", "Etiqueta": "LFCW-8700+", "Grupo": nm},
+                        {"Bloco": "LFCN-6000D+", "Etiqueta": "LFCN-6000D+", "Grupo": nm},
                         {"Bloco": "ADRF5019 RF1", "Etiqueta": f"SW {nm} 2", "Grupo": nm}]
         elif b in cp.GRUPOS_LNA:
             nm = et or "LNA"

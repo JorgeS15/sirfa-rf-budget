@@ -14,13 +14,26 @@ from sirfa import cadeia as cd, componentes as cp  # noqa: E402
 
 BASE = json.load(open(os.path.join(AQUI, "regressao_base.json"), encoding="utf-8"))
 TX = [{"Bloco": b} for b in ["ADF4372", "NCR2-113+", "HMC425A", "HMC8410", "Filtro comutado", "FPC06152"]]
+# Desde o diagrama v34 o «Filtro comutado» tem o LFCN-6000D+; a base foi gravada com o filtro antigo
+# (HFCN-3800+ + LFCW-8700+), por isso no caminho «filtros» o grupo é escrito por extenso.
+_FILTRO_ANTIGO = [{"Bloco": "ADRF5019 RF1"}, {"Bloco": "HFCN-3800+"}, {"Bloco": "LFCW-8700+"},
+                  {"Bloco": "ADRF5019 RF1"}]
+
+
+def _antigo(rows, caminho):
+    if caminho != "filtros":
+        return rows
+    out = []
+    for r in rows:
+        out += [dict(x) for x in _FILTRO_ANTIGO] if r["Bloco"] == "Filtro comutado" else [r]
+    return out
 
 
 def test_tx():
     F = cp.F_CURVAS
     for key, v in BASE["tx"].items():
         lv, att, path, cn = key.split("|")
-        r = cd.analisar(TX, F, cd.Estado(att=float(att), caminho=path, nivel_adf=float(lv)))
+        r = cd.analisar(_antigo(TX, path), F, cd.Estado(att=float(att), caminho=path, nivel_adf=float(lv)))
         k = {"tip": "typ", "max": "max", "min": "min"}[cn]
         nv = r.niveis()[k][:, ::50]
         n = nv.shape[0]
@@ -47,7 +60,7 @@ def test_rx():
         rows = ps.converter_antigo(BASE["rx_configs"][name], retirar_switch_detetor=False)
         if amp == "PMA3-14LN+":
             rows = [dict(r, Bloco=trocar.get(r["Bloco"], r["Bloco"])) for r in rows]
-        r = cd.analisar(rows, [f], cd.Estado(att=a, lna_bypass=byp, erro_att_tipico=False))
+        r = cd.analisar(_antigo(rows, "filtros"), [f], cd.Estado(att=a, lna_bypass=byp, erro_att_tipico=False))
         esperado = v["g"]["typ"]
         assert abs(r.g_tot["typ"][0] - esperado) < 1e-6, key
         if a == 0:

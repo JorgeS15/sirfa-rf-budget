@@ -15,7 +15,7 @@ FICHEIRO_ANTIGO = os.path.join(AQUI, "configs_rx.json")
 # Na Streamlit Community Cloud o repositório fica em /mount/src/<repo> e o disco é apagado a cada reinício
 # ou atualização: o presets.json gravado lá é temporário.
 NA_CLOUD = AQUI.replace("\\", "/").startswith("/mount/src") or bool(os.environ.get("SIRFA_CLOUD"))
-VERSAO = 2
+VERSAO = 3          # 3: diagrama v34 (os exemplos guardados com versões anteriores são substituídos)
 COLUNAS = ["Bloco", "Etiqueta", "G (dB)", "NF (dB)", "OP1dB (dBm)"]
 
 
@@ -24,13 +24,16 @@ def b(bloco: str, etiqueta: str = "", g=None, nf=None, op1=None) -> dict:
 
 
 ESD = b("Proteção ESD", "ESD", 0.0)
-BT = lambda n: b("Bias-tee", f"Bias-tee {n}", 0.0)   # noqa: E731
+PB8 = b("LFCW-8000+", "Filtro PB 8 GHz")
+FRX = b("Filtro comutado", "Filtro RX")
 
+# Diagrama de blocos v34 (03/12/2026): amplificador TX = PMA3-14LN+ (sem bias-tees: VDD pelo RF-OUT),
+# passa-baixo de 8 GHz fixo e filtro comutado LFCN-6000D+ | bypass, nas duas cadeias.
 TX_PRINCIPAL = "TX principal"
 TX_PRESETS = {
     TX_PRINCIPAL: [
-        b("ADF4372", "ADF4372"), b("NCR2-113+", "Balun"), b("HMC425A", "ATT TX"), BT("ent."),
-        b("HMC8410", "Amplificador TX"), BT("saí."), b("Filtro comutado", "Filtro TX"),
+        b("ADF4372", "ADF4372"), b("NCR2-113+", "Balun"), b("HMC425A", "ATT TX"),
+        b("PMA3-14LN+", "Amplificador TX"), PB8, b("Filtro comutado", "Filtro TX"),
         b("FPC06152", "Acoplador"), b("Proteção ESD", "ESD TX", 0.0)],
 }
 
@@ -39,13 +42,13 @@ TX_PRESETS = {
 RX_PRESETS = {
     "LNA → divisor → ATT → ATT": [
         ESD, b("PMA3-14LN+", "LNA"), b("PDR06390", "Divisor"), b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"),
-        b("Filtro comutado", "Filtro RX")],
+        PB8, FRX],
     "LNA → divisor → LNA → ATT → ATT": [
         ESD, b("PMA3-14LN+", "LNA 1"), b("PDR06390", "Divisor"), b("PMA3-14LN+", "LNA 2"),
-        b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"), b("Filtro comutado", "Filtro RX")],
+        b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"), PB8, FRX],
     "LNA → divisor → ATT → LNA → ATT": [
         ESD, b("PMA3-14LN+", "LNA 1"), b("PDR06390", "Divisor"), b("HMC425A", "ATT 1"),
-        b("PMA3-14LN+", "LNA 2"), b("HMC425A", "ATT 2"), b("Filtro comutado", "Filtro RX")],
+        b("PMA3-14LN+", "LNA 2"), b("HMC425A", "ATT 2"), PB8, FRX],
 }
 TX_ATIVO = TX_PRINCIPAL
 RX_ATIVO = next(iter(RX_PRESETS))
@@ -122,8 +125,11 @@ def carregar() -> dict:
     try:
         with open(FICHEIRO, encoding="utf-8") as fh:
             g = json.load(fh)
+        antigo = int(g.get("_versao", 1) or 1) < VERSAO
         for lado in ("tx", "rx"):
             for k, v in (g.get(lado) or {}).items():
+                if antigo and k in dados[lado]:
+                    continue        # exemplo de uma versão anterior: fica o exemplo atual
                 if isinstance(v, list) and not k.startswith(_RETIRADOS) and _valido(v, lado):
                     dados[lado][k] = limpar(v, cp.PECAS_TX if lado == "tx" else cp.PECAS_RX)
     except (OSError, ValueError):

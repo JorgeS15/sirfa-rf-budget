@@ -114,7 +114,7 @@ def render() -> Globais:
 
     with sb.expander("Ruído", expanded=False):
         c = st.columns(2)
-        bpl = c[0].number_input("Banda: início (GHz)", 0.1, 20.0, D.bp_lo, 0.05, key="g_bp_lo", help=_h("bp_lo"))
+        bpl = c[0].number_input("Banda: início (GHz)", 0.0, 20.0, D.bp_lo, 0.05, key="g_bp_lo", help=_h("bp_lo"))
         bph = c[1].number_input("Banda: fim (GHz)", 0.1, 20.0, D.bp_hi, 0.05, key="g_bp_hi", help=_h("bp_hi"))
         c = st.columns(2)
         bwb = c[0].number_input("Banda em bypass (GHz)", 0.1, 40.0, D.bw_bypass, 0.5, key="g_bw_bypass",

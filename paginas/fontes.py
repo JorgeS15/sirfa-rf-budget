@@ -88,6 +88,10 @@ with t4:
 - **PDR06390:** típico 6 dB (indicado); a segunda saída (RX_OUT) é monitorização e não entra nas contas.
 - **Detetor TX** na porta acoplada do FPC06152; não há switch RX/TX nem fuga por esse caminho.
 - **Bias-tees e proteções** com a perda escrita na tabela (0 dB enquanto a peça não está escolhida).
-- **Ruído:** banda B = banda do filtro RX (ou a de bypass); temperatura de referência T₀ = 290 K.
+- **Diagrama v34:** amplificador TX = PMA3-14LN+ (sem bias-tees: VDD pelo RF-OUT); passa-baixo LFCW-8000+ fixo
+  (no diagrama «LCFW-8000+») e filtro comutado LFCN-6000D+ | bypass nas duas cadeias.
+- **LFCN-6000D+ sem dados no projeto:** perda 0 dB [assunção]; acima de 6 GHz o caminho «filtros» não é válido.
+- **LFCW-8000+:** só o típico a +25 °C (S2P); sem perda máxima → a banda colapsa no típico.
+- **Ruído:** banda B = 0,05–6 GHz no caminho «filtros» (PMA3-14LN+ até ao corte do LFCN-6000D+) e 9 GHz em bypass (LFCW-8000+) [assunção]; temperatura de referência T₀ = 290 K.
 - **Equação do radar** só válida em campo distante; abaixo de máx(2D²/λ, λ) os valores são indicativos.
 """)

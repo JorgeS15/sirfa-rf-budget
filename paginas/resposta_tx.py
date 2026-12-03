@@ -142,10 +142,10 @@ if tem_det:
 if agc_on:
     fig.add_hline(y=alvo, line=dict(color="#2e8b57", dash="dash"), annotation_text=f"alvo {alvo:+g} dBm",
                   row=1, col=1)
-ext = F[cp.curva("hpf_extrapolado", F) > 0.5]
-if len(ext) and "filtros" in caminhos and cd.tem(tx, "Filtro comutado", "HFCN-3800+"):
-    fig.add_vrect(x0=ext[0], x1=ext[-1], fillcolor="rgba(120,120,120,0.08)", line_width=0, layer="below",
-                  annotation_text="HFCN-3800+ sem dados típicos", annotation_font_size=10, row=1, col=1)
+if "filtros" in caminhos and cd.tem(tx, "Filtro comutado") and F[-1] > cp.LFCN6_CORTE:
+    fig.add_vrect(x0=cp.LFCN6_CORTE, x1=F[-1], fillcolor="rgba(120,120,120,0.08)", line_width=0, layer="below",
+                  annotation_text="caminho «filtros»: LFCN-6000D+ (PB 6 GHz) sem dados — modelo inválido",
+                  annotation_font_size=10, row=1, col=1)
 fig.update_xaxes(title_text="Frequência (GHz)", dtick=0.5, row=2 if tem_det else 1, col=1)
 fig.update_yaxes(title_text="dBm")
 if escala.get("out"):

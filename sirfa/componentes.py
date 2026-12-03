@@ -104,6 +104,10 @@ def _hmc8410_tabela(f) -> dict:
 _PMA_F = [2.0, 4.0, 8.0, 10.0]
 _PMA = {"g_min": [20.0, 20.0, 20.3, 20.3], "g_typ": [22.6, 22.6, 23.1, 21.6], "g_max": [24.4, 24.3, 24.9, 24.9],
         "nf_typ": [1.0, 1.1, 1.2, 2.1], "op_typ": [22.9, 22.0, 19.8, 16.6]}
+# LFCW-8000+: |S21| típico a +25 °C do S2P da Mini-Circuits (tabela em «cascatas-filtros-opcoes.md»)
+_LF8_F = [3.0, 4.0, 5.0, 5.5, 6.0, 7.0, 8.0, 9.0]
+_LF8_IL = [0.40, 0.46, 0.53, 0.59, 0.67, 0.86, 1.21, 3.33]
+LFCN6_CORTE = 6.0      # GHz — «passa-baixo 6 GHz» no diagrama v34 (sem dados da peça no projeto)
 _PDR_F = [3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
 _PDR_IL = [5.70, 5.68, 5.64, 5.68, 5.80, 5.89, 5.87]
 
@@ -172,6 +176,15 @@ PECAS: dict[str, Peca] = {
         "LFCW-8700+ (passa-baixo)", "LFCW-8700+", "pas",
         "Tabela «Typical Performance Data» (3; 6; 8,7; 10,1 GHz, interpolados). Máx. 2,3 dB (DC–8,7 GHz). "
         "Linear (2,5 W)."),
+    "LFCW-8000+": Peca(
+        "LFCW-8000+ (passa-baixo 8 GHz)", "LFCW-8000+", "pas",
+        "Típico: |S21| a +25 °C do S2P da Mini-Circuits (3; 4; 5; 5,5; 6; 7; 8; 9 GHz, interpolação linear "
+        "[assunção]) — documento «cascatas-filtros-opcoes» do projeto. Sem perda máxima nem return loss "
+        "no projeto → banda no típico. No diagrama v34 aparece como «LCFW-8000+»."),
+    "LFCN-6000D+": Peca(
+        "LFCN-6000D+ (passa-baixo 6 GHz)", "LFCN-6000D+", "pas",
+        "SEM DADOS NO PROJETO: perda 0 dB [assunção] até haver datasheet/S2P. É um passa-baixo de 6 GHz "
+        "(diagrama v34): acima de 6 GHz o caminho «filtros» não é válido no modelo."),
     "FPC06152": Peca(
         "FPC06152 (acoplador 20 dB)", "Acoplador FPC06152", "pas",
         "Linha principal: 0,3 dB máx. (sem típico → 0,3 dB). Porta acoplada (saída lateral → detetor): "
@@ -191,9 +204,10 @@ PECAS: dict[str, Peca] = {
                      "passivo, NF = perda; OP1dB vazio = linear).", usa_g=True),
     # Grupos (expandem em vários andares)
     "Filtro comutado": Peca(
-        "Filtro comutado (2× ADRF5019: HFCN-3800+ + LFCW-8700+ | bypass)", "Filtro comutado", "grupo",
-        "Caminho «filtros»: ADRF5019 (RF1) → HFCN-3800+ → LFCW-8700+ → ADRF5019 (RF1). Caminho «bypass»: "
-        "ADRF5019 (RF2) → ADRF5019 (RF2). O caminho escolhe-se na barra lateral (TX e RX à parte)."),
+        "Filtro comutado (2× ADRF5019: LFCN-6000D+ | bypass)", "Filtro comutado", "grupo",
+        "Diagrama v34. Caminho «filtros»: ADRF5019 (RF1) → LFCN-6000D+ (passa-baixo 6 GHz) → ADRF5019 (RF1). "
+        "Caminho «bypass»: ADRF5019 (RF2) → ADRF5019 (RF2). O caminho escolhe-se na barra lateral "
+        "(TX e RX à parte)."),
     "HMC8410 com bypass": Peca(
         "HMC8410 com bypass (2× ADRF5019)", "HMC8410 c/ bypass", "grupo",
         "ADRF5019 → HMC8410 (a amplificar) ou caminho direto (bypass) → ADRF5019. O AGC RX decide."),
@@ -270,6 +284,14 @@ def avaliar(peca: str, f, nome: str = "", att: float = 0.0, g_tabela=None, nf_ta
         il = curva("lpf_il_dB", f)
         return _passivo(nome, peca, f, il, np.maximum(2.3, il), rl_in=curva("lpf_rl_dB", f),
                         rl_out=curva("lpf_rl_dB", f), avisos=av)
+    if peca == "LFCW-8000+":
+        av.append("LFCW-8000+ sem perda máxima no projeto (banda no típico)")
+        return _passivo(nome, peca, f, np.interp(f, _LF8_F, _LF8_IL), avisos=av)
+    if peca == "LFCN-6000D+":
+        av.append("LFCN-6000D+ sem dados no projeto: perda 0 dB [assunção]")
+        if np.any(f > LFCN6_CORTE):
+            av.append("LFCN-6000D+ (passa-baixo 6 GHz) usado acima de 6 GHz: o caminho «filtros» não é válido aí")
+        return _passivo(nome, peca, f, 0.0, avisos=av)
     if peca == "FPC06152":
         lat = {"nome": "Porta acoplada (detetor TX)",
                "G": {"typ": curva("cpl_coupling_dB", f), "min": _arr(-22.0, f), "max": _arr(-20.0, f)}}

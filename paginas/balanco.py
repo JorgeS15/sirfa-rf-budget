@@ -49,8 +49,7 @@ else:
         # limites dos amplificadores
         for i, a in enumerate(r_tx.andares):
             if a.OP1 is not None:
-                li = r_tx.linha[i]
-                xi = li + 1          # interface à saída da linha li (a linha 0 é o ADF4372 → interface 1)
+                xi = an.interface_do_andar(nos_tx, i)
                 if xi is not None:
                     fig.add_trace(go.Scatter(x=[str(xi)], y=[a.OP1["min"][j]], mode="markers",
                                              marker=dict(symbol="line-ew", size=26, line=dict(color="#222", width=2)),
@@ -86,7 +85,7 @@ modo = st.radio("Atenuadores RX", ["AGC (ponto de operação)", "Envolvente: for
                      "excursão possível em cada ponto (como no TX). 0 dB: atenuadores a 0.")
 gamas = estado.gamas(g)
 A = estado.agc_rx(g) if modo.startswith("AGC") else None
-n0 = len(tx) + 1
+n0 = (nos_tx[-1]["n"] + 1) if nos_tx else len(tx) + 1
 fig = make_subplots(rows=1, cols=2, subplot_titles=[f"{f:g} GHz" for f in fs], horizontal_spacing=0.06)
 linhas_tab = {}
 for j, (f, cor) in enumerate(zip(fs, gr.COR_F)):

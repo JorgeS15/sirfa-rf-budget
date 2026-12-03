@@ -3,6 +3,23 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.3.0] - 2026-12-03
+
+### Changed
+- Cadeias de exemplo atualizadas para o diagrama de blocos v34:
+  - TX: amplificador PMA3-14LN+ (em vez do HMC8410) e sem bias-tees;
+  - TX e RX: passa-baixo LFCW-8000+ fixo antes do filtro comutado;
+  - filtro comutado = 2× ADRF5019 com LFCN-6000D+ (passa-baixo 6 GHz) ou bypass (antes HFCN-3800+ + LFCW-8700+).
+- Diagrama de blocos com o filtro comutado em três caixas (switch, filtro/bypass, switch) e a numeração das
+  interfaces do v34 (1–10 TX, 11–20 RX, 21 porta acoplada, 22 RX_OUT); o Balanço usa a mesma numeração.
+- Banda de ruído RX por omissão: 0,05–6 GHz no caminho «filtros» e 9 GHz em bypass (já não há passa-alto).
+- Os exemplos guardados no presets.json por versões anteriores são substituídos pelos novos.
+
+### Added
+- LFCW-8000+ na biblioteca (típico do S2P a +25 °C; sem perda máxima no projeto).
+- LFCN-6000D+ na biblioteca, **sem dados**: perda 0 dB [assunção] e aviso; zona acima de 6 GHz assinalada
+  na Resposta TX como inválida no caminho «filtros».
+
 ## [1.2.0] - 2026-11-27
 
 ### Added

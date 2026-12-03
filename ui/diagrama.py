@@ -5,7 +5,7 @@ from __future__ import annotations
 from html import escape
 
 
-from sirfa import cadeia as cd, componentes as cp
+from sirfa import analise as an, cadeia as cd, componentes as cp
 
 W, H, GAP = 122, 74, 36
 AZUL, AZUL_L = "#6c8ebf", "#dae8fc"
@@ -15,14 +15,6 @@ CINZA = "#666"
 
 def _fmt(v: float) -> str:
     return f"{v:+.1f}".replace(".", ",").replace("-", "−")
-
-
-def _ganhos_por_linha(res: cd.Resultado, n_linhas: int) -> list:
-    out = [None] * n_linhas
-    for i, li in enumerate(res.linha):
-        g = res.andares[i].G["typ"]
-        out[li] = g if out[li] is None else out[li] + g
-    return out
 
 
 def _caixa(x, y, titulo, sub, linha3, tracejado=False, alerta=False, w=W, h=H, linha4=""):
@@ -51,9 +43,9 @@ def svg(tx: list[dict], rx: list[dict], r_tx: cd.Resultado, r_rx: cd.Resultado, 
         alertas_tx: set | None = None, caminho_tx: str = "filtros", caminho_rx: str = "filtros",
         lna_bypass: bool = False) -> str:
     alertas_tx = alertas_tx or set()
-    gtx = _ganhos_por_linha(r_tx, len(tx))
-    grx = _ganhos_por_linha(r_rx, len(rx))
-    n_max = max(len(tx), len(rx))
+    it_tx = an.itens_visuais(r_tx, tx)
+    it_rx = an.itens_visuais(r_rx, rx)
+    n_max = max(len(it_tx), len(it_rx))
     x0 = 30
     largura = x0 + n_max * (W + GAP) + 230
     y_tx, y_rx = 60, 330
@@ -61,22 +53,35 @@ def svg(tx: list[dict], rx: list[dict], r_tx: cd.Resultado, r_rx: cd.Resultado, 
 
     def sub_de(r, caminho):
         p = cp.PECAS.get(r["Bloco"])
-        if r["Bloco"] == "Filtro comutado":
-            return f"filtro comutado · {'filtros' if caminho == 'filtros' else 'bypass'}"
         if r["Bloco"] in cp.GRUPOS_LNA:
             return f"{cp.GRUPOS_LNA[r['Bloco']]} c/ bypass · {'bypass' if lna_bypass else 'a amplificar'}"
         return p.curto if p else r["Bloco"]
 
-    def linha_g(gv):
-        if gv is None:
-            return ""
-        return f"{_fmt(gv[0])} / {_fmt(gv[1])} dB"
+    def ganho(res, it):
+        if not it["idx"]:
+            return None
+        g = sum(res.andares[i].G["typ"] for i in it["idx"])
+        return f"{_fmt(g[0])} / {_fmt(g[1])} dB"
+
+    def caixa_item(x, y, res, linhas, it, caminho, alerta=False):
+        r = linhas[it["linha"]]
+        if it["fantasma"]:
+            return _caixa(x, y, "bypass", "caminho direto", "LFCN-6000D+ fora", tracejado=True)
+        peca = cp.PECAS.get(r["Bloco"], cp.PECAS["Genérico"])
+        if r["Bloco"] == "Filtro comutado":
+            a = res.andares[it["idx"][0]]
+            tr = a.peca == "LFCN-6000D+"            # peça sem dados no projeto
+            return _caixa(x, y, it["titulo"], it["sub"], ganho(res, it), tracejado=tr, alerta=alerta)
+        return _caixa(x, y, r.get("Etiqueta") or sub_de(r, caminho), sub_de(r, caminho), ganho(res, it),
+                      tracejado=peca.tipo == "generico", alerta=alerta)
 
     # ---------------- TX (esquerda → direita)
     el.append(f'<text x="{x0}" y="{y_tx - 22}" class="sec">CADEIA DE TRANSMISSÃO (TX)</text>')
     nint = 0
     xs_tx = []
-    for i, r in enumerate(tx):
+    pos_cpl = None
+    for i, it in enumerate(it_tx):
+        r = tx[it["linha"]]
         x = x0 + i * (W + GAP)
         xs_tx.append(x)
         if r["Bloco"] == "ADF4372":
@@ -84,20 +89,13 @@ def svg(tx: list[dict], rx: list[dict], r_tx: cd.Resultado, r_rx: cd.Resultado, 
             l3 = f"{_fmt(p[0])} / {_fmt(p[1])} dBm"
             el.append(_caixa(x, y_tx, r.get("Etiqueta") or "ADF4372", "sintetizador (2 saídas)", l3))
         else:
-            tr = cp.PECAS.get(r["Bloco"], cp.PECAS["Genérico"]).tipo == "generico"
-            el.append(_caixa(x, y_tx, r.get("Etiqueta") or sub_de(r, caminho_tx), sub_de(r, caminho_tx),
-                             linha_g(gtx[i]), tracejado=tr, alerta=i in alertas_tx))
-        if i < len(tx) - 1:
+            el.append(caixa_item(x, y_tx, r_tx, tx, it, caminho_tx, alerta=it["linha"] in alertas_tx))
+        if i < len(it_tx) - 1:
             nint += 1
             el.append(_seta(x + W, y_tx + H / 2, x + W + GAP - 2, y_tx + H / 2))
             el.append(_num(x + W + GAP / 2, y_tx + H / 2 - 16, nint))
         if r["Bloco"] == "FPC06152":
-            el.append(_seta(x + W / 2, y_tx + H, x + W / 2, y_tx + H + 52, "#7ea6e0"))
-            cpl = next((a for a in r_tx.andares if a.lateral), None)
-            l4 = (f"{_fmt(cpl.lateral['G']['typ'][0])} / {_fmt(cpl.lateral['G']['typ'][1])} dB"
-                  if cpl is not None else "")
-            el.append(_caixa(x, y_tx + H + 54, "Detetor TX", "AD8318", "porta acoplada", linha4=l4,
-                             alerta="det_tx" in alertas_tx, h=80 if l4 else 62))
+            pos_cpl = x
     x_fim_tx = (xs_tx[-1] + W) if xs_tx else x0
     nint += 1
     xa = x_fim_tx + 70
@@ -121,17 +119,18 @@ def svg(tx: list[dict], rx: list[dict], r_tx: cd.Resultado, r_rx: cd.Resultado, 
     el.append(f'<path d="M{xt + 60},{yt + 72} L{xt + 60},{y_rx + H / 2} L{x_ant + 2},{y_rx + H / 2}" '
               f'fill="none" stroke="#000" stroke-width="1.3" marker-end="url(#ponta)"/>')
     el.append(f'<text x="{x_ant + 6}" y="{y_rx + H / 2 - 8}" class="ar" text-anchor="start">antena RX</text>')
-    xs_rx = [x_ant - 60 - W - i * (W + GAP) for i in range(len(rx))]
+    xs_rx = [x_ant - 60 - W - i * (W + GAP) for i in range(len(it_rx))]
     nint += 1
     if xs_rx:
         el.append(_seta(x_ant, y_rx + H / 2, xs_rx[0] + W + 2, y_rx + H / 2))
         el.append(_num(xs_rx[0] + W + 30, y_rx + H / 2 - 16, nint))
-    for i, r in enumerate(rx):
+    pos_div = None
+    for i, it in enumerate(it_rx):
         x = xs_rx[i]
-        tr = cp.PECAS.get(r["Bloco"], cp.PECAS["Genérico"]).tipo == "generico"
-        el.append(_caixa(x, y_rx, r.get("Etiqueta") or sub_de(r, caminho_rx), sub_de(r, caminho_rx),
-                         linha_g(grx[i]), tracejado=tr))
-        if i < len(rx) - 1:
+        el.append(caixa_item(x, y_rx, r_rx, rx, it, caminho_rx))
+        if rx[it["linha"]]["Bloco"] == "PDR06390" and pos_div is None:
+            pos_div = x
+        if i < len(it_rx) - 1:
             nint += 1
             el.append(_seta(x, y_rx + H / 2, x - GAP + 2, y_rx + H / 2))
             el.append(_num(x - GAP / 2, y_rx + H / 2 - 16, nint))
@@ -144,13 +143,31 @@ def svg(tx: list[dict], rx: list[dict], r_tx: cd.Resultado, r_rx: cd.Resultado, 
         x_min = min(xd, x0)
     else:
         x_min = x0
-    el.append(f'<text x="{x0}" y="{y_rx + H + 40}" class="ar" text-anchor="start">Ganho típico por bloco: '
+    # saídas laterais, numeradas a seguir às cadeias (como no diagrama v34: 21 porta acoplada, 22 RX_OUT)
+    if pos_cpl is not None:
+        x = pos_cpl
+        nint += 1
+        el.append(_seta(x + W / 2, y_tx + H, x + W / 2, y_tx + H + 52, "#7ea6e0"))
+        el.append(_num(x + W / 2 + 14, y_tx + H + 26, nint))
+        cpl = next((a for a in r_tx.andares if a.lateral), None)
+        l4 = (f"{_fmt(cpl.lateral['G']['typ'][0])} / {_fmt(cpl.lateral['G']['typ'][1])} dB"
+              if cpl is not None else "")
+        el.append(_caixa(x, y_tx + H + 54, "Detetor TX", "AD8318", "porta acoplada", linha4=l4,
+                         alerta="det_tx" in alertas_tx, h=80 if l4 else 62))
+    if pos_div is not None:
+        x = pos_div
+        nint += 1
+        el.append(_seta(x + W / 2, y_rx + H, x + W / 2, y_rx + H + 40, "#7ea6e0"))
+        el.append(_num(x + W / 2 + 14, y_rx + H + 20, nint))
+        el.append(f'<text x="{x + W / 2}" y="{y_rx + H + 54}" class="t">RX_OUT</text>'
+                  f'<text x="{x + W / 2}" y="{y_rx + H + 68}" class="s">monitorização (não calculada)</text>')
+    el.append(f'<text x="{x0}" y="{y_rx + H + 92}" class="ar" text-anchor="start">Ganho típico por bloco: '
               f'{_fmt(f1).lstrip("+")} GHz / {_fmt(f2).lstrip("+")} GHz. Tracejado = peça por escolher '
               f'(valor da tabela). Vermelho = acima do P1dB mínimo ou fora da gama do detetor no ponto de '
               f'operação TX.</text>')
 
     vb_x = min(0, x_min - 20)
-    alt = y_rx + H + 60
+    alt = y_rx + H + 110
     css = ("<style>.t{font:600 12px sans-serif;text-anchor:middle;fill:#1b2b44}"
            ".s{font:11px sans-serif;text-anchor:middle;fill:#444}"
            ".g{font:11px sans-serif;text-anchor:middle;fill:#1f4e9c}"

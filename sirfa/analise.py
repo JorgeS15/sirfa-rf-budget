@@ -108,30 +108,59 @@ def agc_rx_completo(rx: list[dict], g: Globais, gamas: list[tuple], manual: tupl
             "dets": dets, "res": res, "sem_janela": sem_janela, "origem": origem, "diag": diag, "b_ghz": b}
 
 
+def itens_visuais(res: cd.Resultado, linhas: list[dict]) -> list[dict]:
+    """Blocos como aparecem no diagrama v34: o filtro comutado mostra-se em três caixas (switch 1, filtro ou
+    bypass, switch 2), as restantes linhas numa caixa. Cada item: {"linha", "titulo", "sub", "idx" (andares),
+    "fantasma" (caixa do caminho não usado / bypass, sem andar)}. A numeração das interfaces segue esta lista."""
+    por_linha: dict[int, list[int]] = {}
+    for i, li in enumerate(res.linha):
+        por_linha.setdefault(li, []).append(i)
+    out = []
+    for li, r in enumerate(linhas):
+        idx = por_linha.get(li, [])
+        if r["Bloco"] == "Filtro comutado" and len(idx) in (2, 3):
+            a = [res.andares[i] for i in idx]
+            out.append({"linha": li, "titulo": a[0].nome, "sub": "ADRF5019", "idx": [idx[0]], "fantasma": False})
+            if len(idx) == 3:
+                out.append({"linha": li, "titulo": a[1].nome, "sub": cp.PECAS[a[1].peca].nome.split(" (")[-1]
+                            .rstrip(")"), "idx": [idx[1]], "fantasma": False})
+            else:
+                out.append({"linha": li, "titulo": "bypass", "sub": "LFCN-6000D+ fora do caminho", "idx": [],
+                            "fantasma": True})
+            out.append({"linha": li, "titulo": a[-1].nome, "sub": "ADRF5019", "idx": [idx[-1]], "fantasma": False})
+        else:
+            out.append({"linha": li, "titulo": r.get("Etiqueta") or r["Bloco"], "sub": "", "idx": idx,
+                        "fantasma": False})
+    return out
+
+
 def nos_por_linha(res: cd.Resultado, linhas: list[dict], p_in: dict | None, primeiro: int,
                   nome_entrada: str) -> list[dict]:
-    """Níveis nas interfaces entre blocos da tabela (como no diagrama): a entrada e a saída de cada linha.
-    Devolve [{"n", "nome", "P": tri (nf,)}]. Uma fonte (ADF4372) na 1.ª linha dá o nível de entrada."""
+    """Níveis nas interfaces entre blocos, numeradas como no diagrama (o filtro comutado conta três caixas).
+    Devolve [{"n", "nome", "P": tri (nf,), "i": índice do nó em niveis()}]. Uma fonte (ADF4372) na 1.ª linha
+    dá o nível de entrada."""
     nv = res.niveis(p_in)
-    ult = {}
-    for i, li in enumerate(res.linha):
-        ult[li] = i
     out, n = [], primeiro
     com_fonte = bool(linhas) and linhas[0]["Bloco"] == "ADF4372"
     if not com_fonte:
-        out.append({"n": n, "nome": nome_entrada, "P": {k: nv[k][0] for k in nv}})
+        out.append({"n": n, "nome": nome_entrada, "P": {k: nv[k][0] for k in nv}, "i": 0})
         n += 1
-    for li, r in enumerate(linhas):
-        if r["Bloco"] == "ADF4372":
-            idx = 0
-        elif li in ult:
-            idx = ult[li] + 1
-        else:
+    no = 0
+    for it in itens_visuais(res, linhas):
+        if linhas[it["linha"]]["Bloco"] == "ADF4372":
+            no = 0
+        elif it["idx"]:
+            no = it["idx"][-1] + 1
+        elif not it["fantasma"]:
             continue
-        nm = (r.get("Etiqueta") or r["Bloco"])
-        out.append({"n": n, "nome": f"saída de {nm}", "P": {k: nv[k][idx] for k in nv}})
+        out.append({"n": n, "nome": f"saída de {it['titulo']}", "P": {k: nv[k][no] for k in nv}, "i": no})
         n += 1
     return out
+
+
+def interface_do_andar(nos: list[dict], i_andar: int) -> int | None:
+    """Número da interface à saída do andar i_andar (None se a saída não for uma interface do diagrama)."""
+    return next((d["n"] for d in nos if d["i"] == i_andar + 1), None)
 
 
 def freqs_banda(g: Globais, passo: float = 0.1) -> np.ndarray:
