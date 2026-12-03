@@ -69,9 +69,7 @@ def svg(tx: list[dict], rx: list[dict], r_tx: cd.Resultado, r_rx: cd.Resultado, 
             return _caixa(x, y, "bypass", "caminho direto", "LFCN-6000D+ fora", tracejado=True)
         peca = cp.PECAS.get(r["Bloco"], cp.PECAS["Genérico"])
         if r["Bloco"] == "Filtro comutado":
-            a = res.andares[it["idx"][0]]
-            tr = a.peca == "LFCN-6000D+"            # peça sem dados no projeto
-            return _caixa(x, y, it["titulo"], it["sub"], ganho(res, it), tracejado=tr, alerta=alerta)
+            return _caixa(x, y, it["titulo"], it["sub"], ganho(res, it), alerta=alerta)
         return _caixa(x, y, r.get("Etiqueta") or sub_de(r, caminho), sub_de(r, caminho), ganho(res, it),
                       tracejado=peca.tipo == "generico", alerta=alerta)
 

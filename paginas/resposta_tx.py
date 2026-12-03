@@ -144,7 +144,7 @@ if agc_on:
                   row=1, col=1)
 if "filtros" in caminhos and cd.tem(tx, "Filtro comutado") and F[-1] > cp.LFCN6_CORTE:
     fig.add_vrect(x0=cp.LFCN6_CORTE, x1=F[-1], fillcolor="rgba(120,120,120,0.08)", line_width=0, layer="below",
-                  annotation_text="caminho «filtros»: LFCN-6000D+ (PB 6 GHz) sem dados — modelo inválido",
+                  annotation_text="caminho «filtros»: acima da banda passante do LFCN-6000D+ (6 GHz)",
                   annotation_font_size=10, row=1, col=1)
 fig.update_xaxes(title_text="Frequência (GHz)", dtick=0.5, row=2 if tem_det else 1, col=1)
 fig.update_yaxes(title_text="dBm")

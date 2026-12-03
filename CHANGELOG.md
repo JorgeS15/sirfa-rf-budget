@@ -3,6 +3,14 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.3.1] - 2026-12-03
+
+### Fixed
+- LFCN-6000D+ com os dados do datasheet (REV. D): perda típica da tabela a +25 °C, máximo 1,2 dB até 6 GHz,
+  return loss a partir do VSWR. Deixa de entrar com 0 dB.
+- LFCW-8000+ passa a usar o datasheet (REV. OR) em vez dos pontos do S2P: típico e return loss da tabela,
+  máximo 2,3 dB até 8 GHz.
+
 ## [1.3.0] - 2026-12-03
 
 ### Changed

@@ -104,10 +104,24 @@ def _hmc8410_tabela(f) -> dict:
 _PMA_F = [2.0, 4.0, 8.0, 10.0]
 _PMA = {"g_min": [20.0, 20.0, 20.3, 20.3], "g_typ": [22.6, 22.6, 23.1, 21.6], "g_max": [24.4, 24.3, 24.9, 24.9],
         "nf_typ": [1.0, 1.1, 1.2, 2.1], "op_typ": [22.9, 22.0, 19.8, 16.6]}
-# LFCW-8000+: |S21| típico a +25 °C do S2P da Mini-Circuits (tabela em «cascatas-filtros-opcoes.md»)
-_LF8_F = [3.0, 4.0, 5.0, 5.5, 6.0, 7.0, 8.0, 9.0]
-_LF8_IL = [0.40, 0.46, 0.53, 0.59, 0.67, 0.86, 1.21, 3.33]
-LFCN6_CORTE = 6.0      # GHz — «passa-baixo 6 GHz» no diagrama v34 (sem dados da peça no projeto)
+# LFCW-8000+ — datasheet Mini-Circuits (REV. OR): «Typical Performance Data at 25 °C» (IL e return loss);
+# IL máx. 2,3 dB em DC–8 GHz.
+_LF8_F = [1.0, 2.0, 3.0, 6.0, 8.0, 8.9, 9.1, 9.9, 10.15]
+_LF8_IL = [0.05, 0.13, 0.19, 0.47, 1.04, 2.40, 3.66, 22.44, 32.16]
+_LF8_RL = [22.39, 18.86, 18.06, 19.32, 29.32, 13.12, 8.51, 1.23, 0.98]
+# LFCN-6000D+ — datasheet Mini-Circuits (REV. D): «Typical Performance Data at 25 °C» (IL e VSWR);
+# IL máx. 1,2 dB em DC–6 GHz.
+_LF6_F = [1.0, 3.0, 5.0, 6.0, 6.8, 8.0, 8.72, 10.0]
+_LF6_IL = [0.10, 0.19, 0.57, 0.75, 2.80, 21.90, 44.10, 58.33]
+_LF6_VSWR = [1.03, 1.07, 1.37, 1.24, 3.31, 15.96, 17.22, 19.76]
+LFCN6_CORTE = 6.0      # GHz — fim da banda passante especificada do LFCN-6000D+
+
+
+def _rl_de_vswr(v):
+    v = np.asarray(v, float)
+    return -20 * np.log10((v - 1) / (v + 1))
+
+
 _PDR_F = [3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
 _PDR_IL = [5.70, 5.68, 5.64, 5.68, 5.80, 5.89, 5.87]
 
@@ -178,13 +192,14 @@ PECAS: dict[str, Peca] = {
         "Linear (2,5 W)."),
     "LFCW-8000+": Peca(
         "LFCW-8000+ (passa-baixo 8 GHz)", "LFCW-8000+", "pas",
-        "Típico: |S21| a +25 °C do S2P da Mini-Circuits (3; 4; 5; 5,5; 6; 7; 8; 9 GHz, interpolação linear "
-        "[assunção]) — documento «cascatas-filtros-opcoes» do projeto. Sem perda máxima nem return loss "
-        "no projeto → banda no típico. No diagrama v34 aparece como «LCFW-8000+»."),
+        "Datasheet Mini-Circuits LFCW-8000+ (REV. OR): típico da tabela «Typical Performance Data at 25 °C» "
+        "(interpolação linear em dB entre pontos [assunção]); máximo 2,3 dB em DC–8 GHz (acima de 8 GHz só o "
+        "típico); return loss da mesma tabela. No diagrama v34 aparece como «LCFW-8000+»."),
     "LFCN-6000D+": Peca(
         "LFCN-6000D+ (passa-baixo 6 GHz)", "LFCN-6000D+", "pas",
-        "SEM DADOS NO PROJETO: perda 0 dB [assunção] até haver datasheet/S2P. É um passa-baixo de 6 GHz "
-        "(diagrama v34): acima de 6 GHz o caminho «filtros» não é válido no modelo."),
+        "Datasheet Mini-Circuits LFCN-6000D+ (REV. D): típico da tabela «Typical Performance Data at 25 °C» "
+        "(interpolação linear em dB [assunção]); máximo 1,2 dB em DC–6 GHz (acima de 6 GHz só o típico: "
+        "2,8 dB a 6,8 GHz, 21,9 dB a 8 GHz); return loss a partir do VSWR da tabela."),
     "FPC06152": Peca(
         "FPC06152 (acoplador 20 dB)", "Acoplador FPC06152", "pas",
         "Linha principal: 0,3 dB máx. (sem típico → 0,3 dB). Porta acoplada (saída lateral → detetor): "
@@ -285,13 +300,19 @@ def avaliar(peca: str, f, nome: str = "", att: float = 0.0, g_tabela=None, nf_ta
         return _passivo(nome, peca, f, il, np.maximum(2.3, il), rl_in=curva("lpf_rl_dB", f),
                         rl_out=curva("lpf_rl_dB", f), avisos=av)
     if peca == "LFCW-8000+":
-        av.append("LFCW-8000+ sem perda máxima no projeto (banda no típico)")
-        return _passivo(nome, peca, f, np.interp(f, _LF8_F, _LF8_IL), avisos=av)
+        il = np.interp(f, _LF8_F, _LF8_IL)
+        mx = np.where(f <= 8.0, np.maximum(2.3, il), il)
+        if np.any(f > 8.0):
+            av.append("LFCW-8000+ acima de 8 GHz: fora da banda passante, sem máximo especificado")
+        rl = np.interp(f, _LF8_F, _LF8_RL)
+        return _passivo(nome, peca, f, il, mx, rl_in=rl, rl_out=rl, avisos=av)
     if peca == "LFCN-6000D+":
-        av.append("LFCN-6000D+ sem dados no projeto: perda 0 dB [assunção]")
+        il = np.interp(f, _LF6_F, _LF6_IL)
+        mx = np.where(f <= LFCN6_CORTE, np.maximum(1.2, il), il)
         if np.any(f > LFCN6_CORTE):
-            av.append("LFCN-6000D+ (passa-baixo 6 GHz) usado acima de 6 GHz: o caminho «filtros» não é válido aí")
-        return _passivo(nome, peca, f, 0.0, avisos=av)
+            av.append("LFCN-6000D+ acima de 6 GHz: fora da banda passante (21,9 dB de perda a 8 GHz)")
+        rl = _rl_de_vswr(np.interp(f, _LF6_F, _LF6_VSWR))
+        return _passivo(nome, peca, f, il, mx, rl_in=rl, rl_out=rl, avisos=av)
     if peca == "FPC06152":
         lat = {"nome": "Porta acoplada (detetor TX)",
                "G": {"typ": curva("cpl_coupling_dB", f), "min": _arr(-22.0, f), "max": _arr(-20.0, f)}}
