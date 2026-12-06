@@ -15,7 +15,7 @@ FICHEIRO_ANTIGO = os.path.join(AQUI, "configs_rx.json")
 # Na Streamlit Community Cloud o repositório fica em /mount/src/<repo> e o disco é apagado a cada reinício
 # ou atualização: o presets.json gravado lá é temporário.
 NA_CLOUD = AQUI.replace("\\", "/").startswith("/mount/src") or bool(os.environ.get("SIRFA_CLOUD"))
-VERSAO = 3          # 3: diagrama v34 (os exemplos guardados com versões anteriores são substituídos)
+VERSAO = 4          # 4: acoplador FPC06076 (os exemplos guardados com versões anteriores são substituídos)
 COLUNAS = ["Bloco", "Etiqueta", "G (dB)", "NF (dB)", "OP1dB (dBm)"]
 
 
@@ -29,12 +29,13 @@ FRX = b("Filtro comutado", "Filtro RX")
 
 # Diagrama de blocos v34 (03/12/2026): amplificador TX = PMA3-14LN+ (sem bias-tees: VDD pelo RF-OUT),
 # passa-baixo de 8 GHz fixo e filtro comutado LFCN-6000D+ | bypass, nas duas cadeias.
+# Acoplador: FPC06076 (versão SMT soldável; decisão do Jorge, 4/12/2026).
 TX_PRINCIPAL = "TX principal"
 TX_PRESETS = {
     TX_PRINCIPAL: [
         b("ADF4372", "ADF4372"), b("NCR2-113+", "Balun"), b("HMC425A", "ATT TX"),
         b("PMA3-14LN+", "Amplificador TX"), PB8, b("Filtro comutado", "Filtro TX"),
-        b("FPC06152", "Acoplador"), b("Proteção ESD", "ESD TX", 0.0)],
+        b("FPC06076", "Acoplador"), b("Proteção ESD", "ESD TX", 0.0)],
 }
 
 # RX: amplificador sempre o PMA3-14LN+ e o divisor PDR06390 sempre logo a seguir ao 1.º LNA

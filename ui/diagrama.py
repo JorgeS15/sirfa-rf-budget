@@ -92,7 +92,7 @@ def svg(tx: list[dict], rx: list[dict], r_tx: cd.Resultado, r_rx: cd.Resultado, 
             nint += 1
             el.append(_seta(x + W, y_tx + H / 2, x + W + GAP - 2, y_tx + H / 2))
             el.append(_num(x + W + GAP / 2, y_tx + H / 2 - 16, nint))
-        if r["Bloco"] == "FPC06152":
+        if r["Bloco"] in ("FPC06152", "FPC06076"):
             pos_cpl = x
     x_fim_tx = (xs_tx[-1] + W) if xs_tx else x0
     nint += 1

@@ -86,7 +86,7 @@ with t4:
   especificado → a banda do P1dB colapsa no típico.
 - **ADRF5019:** 0,8 dB (típico da tabela 1) usado como pior caso.
 - **PDR06390:** típico 6 dB (indicado); a segunda saída (RX_OUT) é monitorização e não entra nas contas.
-- **Detetor TX** na porta acoplada do FPC06152; não há switch RX/TX nem fuga por esse caminho.
+- **Detetor TX** na porta acoplada do acoplador (FPC06076); não há switch RX/TX nem fuga por esse caminho.
 - **Bias-tees e proteções** com a perda escrita na tabela (0 dB enquanto a peça não está escolhida).
 - **Diagrama v34:** amplificador TX = PMA3-14LN+ (sem bias-tees: VDD pelo RF-OUT); passa-baixo LFCW-8000+ fixo
   (no diagrama «LCFW-8000+») e filtro comutado LFCN-6000D+ | bypass nas duas cadeias.

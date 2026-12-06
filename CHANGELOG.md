@@ -3,6 +3,16 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.4.0] - 2026-12-06
+
+### Added
+- Acoplador FPC06076 (Knowles, SMT soldável) na biblioteca: linha principal 0,3 dB máx., porta acoplada
+  20–22 dB com típico de leituras aproximadas do gráfico do datasheet, return loss mín. 15 dB.
+
+### Changed
+- «TX principal» passa a usar o FPC06076 em vez do FPC06152; os exemplos guardados por versões anteriores
+  são substituídos.
+
 ## [1.3.1] - 2026-12-03
 
 ### Fixed

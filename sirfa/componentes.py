@@ -204,6 +204,12 @@ PECAS: dict[str, Peca] = {
         "FPC06152 (acoplador 20 dB)", "Acoplador FPC06152", "pas",
         "Linha principal: 0,3 dB máx. (sem típico → 0,3 dB). Porta acoplada (saída lateral → detetor): "
         "gráfico «Coupling» digitalizado, banda 20–22 dB. Return loss mín. 15 dB. Linear (25 W)."),
+    "FPC06076": Peca(
+        "FPC06076 (acoplador 20 dB, SMT)", "Acoplador FPC06076", "pas",
+        "Datasheet Knowles FPC06076 (resumo no documento «acoplador-fpc06152» do projeto). Linha principal: "
+        "0,3 dB máx. (sem típico → 0,3 dB). Porta acoplada: banda 20–22 dB; típico = leituras aproximadas do "
+        "gráfico (≈ 22 dB a 4 GHz, ≈ 20,8 dB a 6 GHz, ≈ 22 dB a 8 GHz), interpoladas linearmente [assunção]. "
+        "Return loss mín. 15 dB; diretividade mín. 20 dB (não entra no balanço)."),
     "PDR06390": Peca(
         "PDR06390 (divisor resistivo)", "Divisor PDR06390", "pas",
         "Típico 6 dB (indicado pelo Jorge; ideal 6,02 dB). Mín.: curva «Typical Measured Performance» "
@@ -251,7 +257,7 @@ def avaliar(peca: str, f, nome: str = "", att: float = 0.0, g_tabela=None, nf_ta
     nome = nome or PECAS[peca].curto
     av = []
     if peca in ("HMC8410", "PMA3-14LN+", "HMC425A", "ADRF5019 RF1", "ADRF5019 RF2", "HFCN-3800+",
-                "LFCW-8700+", "FPC06152", "NCR2-113+") and _fora_curvas(f):
+                "LFCW-8700+", "FPC06152", "FPC06076", "NCR2-113+") and _fora_curvas(f):
         av.append(f"{PECAS[peca].curto}: frequência fora de 4–8 GHz (dados das extremidades)")
 
     if peca == "HMC8410":
@@ -316,6 +322,12 @@ def avaliar(peca: str, f, nome: str = "", att: float = 0.0, g_tabela=None, nf_ta
     if peca == "FPC06152":
         lat = {"nome": "Porta acoplada (detetor TX)",
                "G": {"typ": curva("cpl_coupling_dB", f), "min": _arr(-22.0, f), "max": _arr(-20.0, f)}}
+        return _passivo(nome, peca, f, 0.3, rl_in=_arr(15.0, f), rl_out=_arr(15.0, f), avisos=av, lateral=lat)
+    if peca == "FPC06076":
+        av.append("FPC06076: acoplamento típico de 3 leituras aproximadas do gráfico do datasheet")
+        lat = {"nome": "Porta acoplada (detetor TX)",
+               "G": {"typ": -np.interp(f, [4.0, 6.0, 8.0], [22.0, 20.8, 22.0]),
+                     "min": _arr(-22.0, f), "max": _arr(-20.0, f)}}
         return _passivo(nome, peca, f, 0.3, rl_in=_arr(15.0, f), rl_out=_arr(15.0, f), avisos=av, lateral=lat)
     if peca == "NCR2-113+":
         il = curva("balun_il_dB", f)
