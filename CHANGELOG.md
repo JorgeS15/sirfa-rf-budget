@@ -3,6 +3,29 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.5.0] - 2026-12-07
+
+Cadeia alinhada com o esquema SIRFA_RF v0.7 (relatório v3).
+
+### Added
+- Porta isolada do FPC06076 com o 2.º AD8318 («Detetor TX isolado»): nível = fuga direta da entrada + onda
+  refletida pela antena (novo parâmetro «Return loss da antena TX», 10 dB por omissão [assunção]). Aparece no
+  diagrama (interface 23), no Balanço (total e as duas componentes) e nas Verificações (gama do AD8318 e
+  refletida acima da fuga direta).
+- ESD106-B1-W0201 na biblioteca: perda típica da Figure 9 do datasheet digitalizada (≈ 0,13 dB a 4 GHz,
+  0,21 dB a 8 GHz). Substitui a «Proteção ESD» a 0 dB nas cadeias TX e RX de exemplo.
+- Caminho «auto» no filtro comutado (TX e RX): LFCN-6000D+ até à frequência de comutação (6 GHz por omissão)
+  e bypass acima, por frequência. Passa a ser o caminho por omissão. A banda de ruído RX segue o caminho em cada
+  frequência. A Resposta TX compara auto, filtros e bypass.
+- sirfa/dados/fpc06076.csv e gerar_fpc06076.py (extração do FPC06076_Data.s4p da Knowles).
+
+### Changed
+- FPC06076 com os dados do S4P do fabricante em vez de três leituras do gráfico: perda típica 0,17–0,28 dB
+  (máx. 0,3 dB), acoplamento típico 20,8–21,9 dB (banda 20–22 dB). No .s4p a porta acoplada é a 3 e a isolada
+  a 4, ao contrário da configuração 1 do datasheet.
+- PMA3-14LN+: a fonte indica que os valores do datasheet já incluem as bobinas de polarização de 900 nH (Fig. 1).
+- Os exemplos guardados no presets.json por versões anteriores são substituídos (versão 5).
+
 ## [1.4.0] - 2026-12-06
 
 ### Added

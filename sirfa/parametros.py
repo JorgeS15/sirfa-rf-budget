@@ -20,10 +20,13 @@ class Globais:
     # TX — ponto de operação
     nivel_adf: float = -1.0
     att_tx: float = 0.0
-    caminho_tx: str = "filtros"
+    caminho_tx: str = "auto"
     adf_suave: bool = True
+    rl_ant_tx: float = 10.0           # return loss da antena TX (porta isolada do acoplador)
+    # Filtro comutado (TX e RX): no caminho «auto», LFCN-6000D+ até f_comut e bypass acima
+    f_comut: float = 6.0
     # RX
-    caminho_rx: str = "filtros"
+    caminho_rx: str = "auto"
     sinal_modo: str = "gama"          # "gama" ou "radar"
     pin_min: float = -60.0
     pin_max: float = -20.0
@@ -61,9 +64,15 @@ META = {
     "f2": ("Frequência 2", "GHz", "Extremo superior da banda do varrimento."),
     "nivel_adf": ("Nível ADF4372 por saída", "dBm", "Decisão do projeto: −4 / −1 dBm sem indutor shunt."),
     "att_tx": ("Atenuação TX", "dB", "HMC425A, 0–31,5 dB em passos de 0,5 dB."),
-    "caminho_tx": ("Caminho do filtro TX", "", "Filtro comutado: filtros (LFCN-6000D+, passa-baixo 6 GHz) ou bypass."),
+    "caminho_tx": ("Caminho do filtro TX", "", "Filtro comutado: auto (filtro até à frequência de comutação, bypass "
+                   "acima), filtros (LFCN-6000D+, passa-baixo 6 GHz, em toda a banda) ou bypass."),
+    "f_comut": ("Frequência de comutação do filtro", "GHz", "Caminho «auto»: LFCN-6000D+ até este valor, bypass "
+                "acima. 6 GHz = fim da banda passante especificada do LFCN-6000D+ [assunção: regra por confirmar "
+                "pelo Jorge]."),
+    "rl_ant_tx": ("Return loss da antena TX", "dB", "Para o nível na porta isolada do acoplador (2.º AD8318). "
+                  "Antena por escolher: 10 dB (VSWR ≈ 1,9) [assunção]."),
     "adf_suave": ("ADF4372 suavizado", "", "Fig. 13 suavizada a 250 MHz (a ondulação de ~±0,7 dB pode ser da medição)."),
-    "caminho_rx": ("Caminho do filtro RX", "", "Filtro comutado RX: filtros ou bypass."),
+    "caminho_rx": ("Caminho do filtro RX", "", "Filtro comutado RX: auto, filtros ou bypass (como no TX)."),
     "sinal_modo": ("Origem do sinal RX", "", "Gama definida (Pin mín./máx.) ou equação do radar."),
     "pin_min": ("Pin mínimo na antena RX", "dBm", "Hipótese de trabalho do Jorge (−60 dBm)."),
     "pin_max": ("Pin máximo na antena RX", "dBm", "Hipótese de trabalho do Jorge (−20 dBm)."),
@@ -82,7 +91,8 @@ META = {
     "tol": ("Tolerância do AGC ao alvo", "dB", "Meio passo da atenuação total (2 ATT com o mesmo código → 1 dB)."),
     "margem_p1db": ("Margem mínima até ao P1dB", "dB", "Escolha do Jorge; 0 = só não passar o P1dB (pior caso)."),
     "bp_lo": ("Banda de ruído RX — início", "GHz", "Diagrama v34: só passa-baixos (sem passa-alto) → a banda começa no limite inferior do PMA3-14LN+ (0,05 GHz) [assunção]."),
-    "bp_hi": ("Banda de ruído RX — fim", "GHz", "Caminho «filtros»: LFCN-6000D+, passa-baixo de 6 GHz (diagrama v34) [assunção: banda de ruído até ao corte]."),
+    "bp_hi": ("Banda de ruído RX — fim", "GHz", "Caminho «filtros»: LFCN-6000D+, passa-baixo de 6 GHz (diagrama v34) [assunção: banda de ruído até ao corte]. "
+              "No caminho «auto» vale abaixo da frequência de comutação; acima usa-se a banda em bypass."),
     "bw_bypass": ("Banda de ruído em bypass", "GHz", "Limitada pelo LFCW-8000+ fixo: 3,3 dB de perda a 9 GHz, 27 dB a 10 GHz (S2P, cascatas-filtros-opcoes) → 9 GHz [assunção]."),
     "snr_min": ("SNR mínima no detetor", "dB", "UCR 2016 (10 dB «muito pessimista», 20 dB recomendado); "
                 "DWFP 2024 (100 % de deteção até 10 dB)."),

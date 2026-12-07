@@ -75,6 +75,13 @@ if nos_tx:
     for L in estado.tx_ponto(g).laterais():
         tab_tx.loc[len(tab_tx)] = ["—", f"{L['nome']} (de {L['andar']})"] + \
             [fmt_tri(L["P"], j) for j in range(len(fs))]
+    for L in estado.tx_ponto(g).isoladas(rl_ant=g.rl_ant_tx):
+        tab_tx.loc[len(tab_tx)] = ["—", f"{L['nome']} (de {L['andar']}; antena RL {g.rl_ant_tx:g} dB)"] + \
+            [fmt_tri(L["P"], j) for j in range(len(fs))]
+        tab_tx.loc[len(tab_tx)] = ["—", "   ↳ só a onda refletida pela antena"] + \
+            [fmt_tri(L["refletida"], j) for j in range(len(fs))]
+        tab_tx.loc[len(tab_tx)] = ["—", "   ↳ só a fuga direta (isolamento)"] + \
+            [fmt_tri(L["fuga"], j) for j in range(len(fs))]
     st.dataframe(tab_tx, width="stretch", hide_index=True)
 
 # ---------------------------------------------------------------- RX
@@ -98,7 +105,7 @@ for j, (f, cor) in enumerate(zip(fs, gr.COR_F)):
             att, byp = (0.0 if sinal == "forte" else 31.5), False
         else:
             att, byp = 0.0, False
-        r = estado.analisar(rx, [f], cd.Estado(att=att, caminho=g.caminho_rx, lna_bypass=byp, erro_att_tipico=False))
+        r = estado.analisar(rx, [f], cd.Estado(att=att, caminho=g.caminho_rx, f_comut=g.f_comut, lna_bypass=byp, erro_att_tipico=False))
         nos = an.nos_por_linha(r, rx, {"typ": pin, "min": pin, "max": pin}, n0, "antena RX")
         x = [str(d["n"]) for d in nos]
         yt = [float(d["P"]["typ"][0]) for d in nos]

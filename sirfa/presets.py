@@ -15,7 +15,7 @@ FICHEIRO_ANTIGO = os.path.join(AQUI, "configs_rx.json")
 # Na Streamlit Community Cloud o repositório fica em /mount/src/<repo> e o disco é apagado a cada reinício
 # ou atualização: o presets.json gravado lá é temporário.
 NA_CLOUD = AQUI.replace("\\", "/").startswith("/mount/src") or bool(os.environ.get("SIRFA_CLOUD"))
-VERSAO = 4          # 4: acoplador FPC06076 (os exemplos guardados com versões anteriores são substituídos)
+VERSAO = 5          # 5: ESD106-B1-W0201 nas duas antenas (os exemplos guardados com versões anteriores são substituídos)
 COLUNAS = ["Bloco", "Etiqueta", "G (dB)", "NF (dB)", "OP1dB (dBm)"]
 
 
@@ -23,19 +23,20 @@ def b(bloco: str, etiqueta: str = "", g=None, nf=None, op1=None) -> dict:
     return {"Bloco": bloco, "Etiqueta": etiqueta, "G (dB)": g, "NF (dB)": nf, "OP1dB (dBm)": op1}
 
 
-ESD = b("Proteção ESD", "ESD", 0.0)
+ESD = b("ESD106-B1-W0201", "ESD")      # decisão de 4/12/2026 (relatório v3, «protecao-esd»)
 PB8 = b("LFCW-8000+", "Filtro PB 8 GHz")
 FRX = b("Filtro comutado", "Filtro RX")
 
 # Diagrama de blocos v34 (03/12/2026): amplificador TX = PMA3-14LN+ (sem bias-tees: VDD pelo RF-OUT),
 # passa-baixo de 8 GHz fixo e filtro comutado LFCN-6000D+ | bypass, nas duas cadeias.
-# Acoplador: FPC06076 (versão SMT soldável; decisão do Jorge, 4/12/2026).
+# Acoplador: FPC06076 (versão SMT soldável; decisão do Jorge, 4/12/2026), com um AD8318 na porta acoplada e
+# outro na porta isolada (esquema v0.7).
 TX_PRINCIPAL = "TX principal"
 TX_PRESETS = {
     TX_PRINCIPAL: [
         b("ADF4372", "ADF4372"), b("NCR2-113+", "Balun"), b("HMC425A", "ATT TX"),
         b("PMA3-14LN+", "Amplificador TX"), PB8, b("Filtro comutado", "Filtro TX"),
-        b("FPC06076", "Acoplador"), b("Proteção ESD", "ESD TX", 0.0)],
+        b("FPC06076", "Acoplador"), b("ESD106-B1-W0201", "ESD TX")],
 }
 
 # RX: amplificador sempre o PMA3-14LN+ e o divisor PDR06390 sempre logo a seguir ao 1.º LNA

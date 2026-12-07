@@ -24,14 +24,14 @@ c = st.columns([1.3, 1.6, 1.3, 1.4, 1.2])
 agc_on = c[0].toggle("AGC TX (saída constante)", value=False, key="rtx_agc",
                      help="Em cada frequência escolhe o nível do ADF4372 e o código do atenuador TX que deixam a "
                           "saída da cadeia (antena) mais perto do alvo. Na prática o firmware mede o detetor TX.")
-comparar = c[1].checkbox("Comparar filtros e bypass", value=False, key="rtx_cmp")
+comparar = c[1].checkbox("Comparar auto, filtros e bypass", value=False, key="rtx_cmp")
 ver_banda = c[2].checkbox("Banda mín./máx.", value=True, key="rtx_banda")
 ver_mm = c[3].checkbox("Incerteza por desadaptação", value=False, key="rtx_mm",
                        help="Pior caso entre andares adjacentes com return loss conhecido.")
 fixar = c[4].toggle("Fixar escala", value=False, key="rtx_fixar",
                    help="Congela os eixos Y dos gráficos com os valores atuais, para comparar parâmetros "
                         "(nível, atenuação, filtro, AGC…) na mesma escala. Os limites podem ser ajustados.")
-caminhos = ["filtros", "bypass"] if comparar else [g.caminho_tx]
+caminhos = ["auto", "filtros", "bypass"] if comparar else [g.caminho_tx]
 
 grelhas = {p: estado.grelha_tx(p, g) for p in caminhos}
 if agc_on:
@@ -57,7 +57,7 @@ if agc_on:
 else:
     R = {}
     for p in caminhos:
-        r = estado.analisar(tx, F, cd.Estado(att=g.att_tx, caminho=p, nivel_adf=g.nivel_adf, adf_suave=g.adf_suave))
+        r = estado.analisar(tx, F, cd.Estado(att=g.att_tx, caminho=p, f_comut=g.f_comut, nivel_adf=g.nivel_adf, adf_suave=g.adf_suave))
         nv = r.niveis()
         ia = next((i for i, x in enumerate(r.andares) if x.tipo == "amp"), None)
         lat = r.laterais()
@@ -146,6 +146,9 @@ if "filtros" in caminhos and cd.tem(tx, "Filtro comutado") and F[-1] > cp.LFCN6_
     fig.add_vrect(x0=cp.LFCN6_CORTE, x1=F[-1], fillcolor="rgba(120,120,120,0.08)", line_width=0, layer="below",
                   annotation_text="caminho «filtros»: acima da banda passante do LFCN-6000D+ (6 GHz)",
                   annotation_font_size=10, row=1, col=1)
+if "auto" in caminhos and cd.tem(tx, "Filtro comutado") and F[0] < g.f_comut < F[-1]:
+    fig.add_vline(x=g.f_comut, line=dict(color=gr.COR_CAM["auto"], dash="dot"),
+                  annotation_text=f"comutação {g.f_comut:g} GHz (auto)", annotation_font_size=10, row=1, col=1)
 fig.update_xaxes(title_text="Frequência (GHz)", dtick=0.5, row=2 if tem_det else 1, col=1)
 fig.update_yaxes(title_text="dBm")
 if escala.get("out"):
@@ -215,7 +218,7 @@ if R[caminhos[0]]["typ"]["amp"] is not None:
     if ver_banda:
         fa.add_trace(go.Scatter(x=F, y=R[p0]["max"]["amp"], mode="lines",
                                 line=dict(color="#1f4e9c", width=1.5, dash="dash"), name="saída no caso máx."))
-    r_ = estado.analisar(tx, F, cd.Estado(caminho=p0))
+    r_ = estado.analisar(tx, F, cd.Estado(caminho=p0, f_comut=g.f_comut))
     amp = next(x for x in r_.andares if x.tipo == "amp")
     fa.add_trace(go.Scatter(x=F, y=amp.OP1["typ"], mode="lines", line=dict(color="#e67e22", width=2),
                             name="P1dB típico"))
@@ -234,7 +237,7 @@ if R[caminhos[0]]["typ"]["amp"] is not None:
 
 # mapa por interface e tabela
 p0 = caminhos[0]
-r0 = estado.analisar(tx, F, cd.Estado(att=g.att_tx, caminho=p0, nivel_adf=g.nivel_adf, adf_suave=g.adf_suave))
+r0 = estado.analisar(tx, F, cd.Estado(att=g.att_tx, caminho=p0, f_comut=g.f_comut, nivel_adf=g.nivel_adf, adf_suave=g.adf_suave))
 nos = an.nos_por_linha(r0, tx, None, 1, "ADF4372")
 if not agc_on:
     st.markdown(f"**Potência em cada interface (caminho {p0}, típico)**")

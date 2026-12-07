@@ -52,7 +52,7 @@ def tabelas(verificacoes: pd.DataFrame) -> dict[str, pd.DataFrame]:
     conf += [{"Parâmetro": nome, "Valor": d.get(k), "Unidade": un, "Origem": fonte}
              for k, (nome, un, fonte) in META.items()]
     r_tx = estado.tx_ponto(g)
-    r_rx = estado.analisar(rx, fs, cd.Estado(caminho=g.caminho_rx, erro_att_tipico=False))
+    r_rx = estado.analisar(rx, fs, cd.Estado(caminho=g.caminho_rx, f_comut=g.f_comut, erro_att_tipico=False))
     out = {"Configuração": pd.DataFrame(conf),
            "Cadeia TX": _andares(r_tx, fs), "Balanço TX": _niveis(r_tx, fs),
            "Cadeia RX (ATT 0 dB)": _andares(r_rx, fs), "Verificações": verificacoes}

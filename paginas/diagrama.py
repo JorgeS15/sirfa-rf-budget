@@ -11,7 +11,7 @@ from ui import diagrama, editor, estado
 g = estado.globais()
 tx, rx = estado.cadeias(g)
 r_tx = estado.tx_ponto(g)
-r_rx = estado.analisar(rx, [g.f1, g.f2], cd.Estado(att=0.0, caminho=g.caminho_rx, erro_att_tipico=False))
+r_rx = estado.analisar(rx, [g.f1, g.f2], cd.Estado(att=0.0, caminho=g.caminho_rx, f_comut=g.f_comut, erro_att_tipico=False))
 
 st.title("Diagrama de blocos")
 st.caption(f"TX: **{g.tx_preset}** · RX: **{g.rx_preset}**. Ganhos típicos por bloco a {g.f1:g} e {g.f2:g} GHz; "
@@ -29,6 +29,10 @@ for lat in r_tx.laterais():
     dmn, dmx = det_gama(g, [g.f1, g.f2])
     if np.any(lat["P"]["max"] > dmx) or np.any(lat["P"]["min"] < dmn):
         alertas.add("det_tx")
+for iso in r_tx.isoladas(rl_ant=g.rl_ant_tx):
+    dmn, dmx = det_gama(g, [g.f1, g.f2])
+    if np.any(iso["P"]["max"] > dmx) or np.any(iso["P"]["min"] < dmn):
+        alertas.add("det_iso")
 
 # O st.html filtra o SVG embutido; como imagem (data URI) desenha-se igual e pode rolar na horizontal.
 _svg = diagrama.svg(tx, rx, r_tx, r_rx, g.f1, g.f2, alertas, g.caminho_tx, g.caminho_rx)

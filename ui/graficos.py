@@ -6,7 +6,7 @@ import numpy as np
 import plotly.graph_objects as go
 
 COR_F = ["#1f4e9c", "#c0392b"]          # f1, f2
-COR_CAM = {"filtros": "#1f4e9c", "bypass": "#c0392b"}
+COR_CAM = {"auto": "#2e7d32", "filtros": "#1f4e9c", "bypass": "#c0392b"}
 PALETA = ["#1f4e9c", "#b7950b", "#16a085", "#8e44ad", "#c0392b", "#2c3e50", "#7f8c8d", "#d35400"]
 DET_FILL = "rgba(46, 139, 87, 0.10)"
 BYP_FILL = "rgba(230, 126, 34, 0.10)"

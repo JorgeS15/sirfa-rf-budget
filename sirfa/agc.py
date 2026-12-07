@@ -19,7 +19,7 @@ INF = float("inf")
 # ---------------------------------------------------------------------------
 # RX
 # ---------------------------------------------------------------------------
-def candidatos_rx(linhas: list[dict], f: float, caminho: str, b_ghz: float) -> list[dict]:
+def candidatos_rx(linhas: list[dict], f: float, caminho: str, b_ghz: float, f_comut: float = 6.0) -> list[dict]:
     """Uma análise por combinação (estado dos ATT, LNA com bypass). Tudo é linear em Pin, por isso
     guarda-se o necessário: nível no detetor = Pin + G; margem = margem(0 dBm) − Pin; SNR = Pin − kT0B − NF."""
     lna = [False, True] if cd.tem(linhas, *cp.GRUPOS_LNA) else [False]
@@ -29,7 +29,7 @@ def candidatos_rx(linhas: list[dict], f: float, caminho: str, b_ghz: float) -> l
     out = []
     for byp in lna:
         for a in atts:
-            r = cd.analisar(linhas, [f], cd.Estado(att=a, caminho=caminho, lna_bypass=byp, erro_att_tipico=False))
+            r = cd.analisar(linhas, [f], cd.Estado(att=a, caminho=caminho, f_comut=f_comut, lna_bypass=byp, erro_att_tipico=False))
             m = r.marg0[:, 0] if r.n else np.array([INF])
             i = int(np.argmin(m))
             out.append({"att": a, "att_total": a * n_att, "lna_bypass": byp,
@@ -182,7 +182,7 @@ def diagnostico(cands, pins, det_min, det_max, margem_min=0.0) -> dict:
 # ---------------------------------------------------------------------------
 # TX
 # ---------------------------------------------------------------------------
-def grelha_tx(linhas: list[dict], f, caminho: str, adf_suave: bool) -> dict:
+def grelha_tx(linhas: list[dict], f, caminho: str, adf_suave: bool, f_comut: float = 6.0) -> dict:
     """Saída da cadeia, saída do 1.º amplificador e detetor TX para todas as combinações
     (nível ADF4372 × estado do atenuador). Arrays (n_comb, n_f) por caso típ./mín./máx."""
     f = np.asarray(f, float)
@@ -191,7 +191,7 @@ def grelha_tx(linhas: list[dict], f, caminho: str, adf_suave: bool) -> dict:
     atts = cp.ATT_ESTADOS if cd.tem(linhas, "HMC425A") else [0.0]
     for lv in cp.ADF_NIVEIS:
         for a in atts:
-            r = cd.analisar(linhas, f, cd.Estado(att=a, caminho=caminho, nivel_adf=lv, adf_suave=adf_suave))
+            r = cd.analisar(linhas, f, cd.Estado(att=a, caminho=caminho, f_comut=f_comut, nivel_adf=lv, adf_suave=adf_suave))
             nv = r.niveis()
             ia = next((i for i, x in enumerate(r.andares) if x.tipo == "amp"), None)
             lat = r.laterais()

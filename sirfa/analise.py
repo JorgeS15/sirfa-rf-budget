@@ -15,7 +15,7 @@ def freqs(g: Globais) -> list[float]:
 
 
 def estado_tx(g: Globais, att: float | None = None) -> cd.Estado:
-    return cd.Estado(att=g.att_tx if att is None else att, caminho=g.caminho_tx, nivel_adf=g.nivel_adf,
+    return cd.Estado(att=g.att_tx if att is None else att, caminho=g.caminho_tx, f_comut=g.f_comut, nivel_adf=g.nivel_adf,
                      adf_suave=g.adf_suave)
 
 
@@ -50,8 +50,9 @@ def grelha_pin(pmin: float, pmax: float) -> list[float]:
     return np.round(np.arange(pmin, pmax + 0.25, 0.5), 2).tolist()
 
 
-def banda_ruido(g: Globais) -> float:
-    return cd.banda_ruido_ghz(g.caminho_rx, g.bp_lo, g.bp_hi, g.bw_bypass)
+def banda_ruido(g: Globais, f: float | None = None) -> float:
+    """Banda de ruído RX (GHz). No caminho «auto» depende de f; sem f, o pior caso (bypass)."""
+    return cd.banda_ruido_ghz(g.caminho_rx, g.bp_lo, g.bp_hi, g.bw_bypass, f, g.f_comut)
 
 
 def agc_rx_completo(rx: list[dict], g: Globais, gamas: list[tuple], manual: tuple | None = None) -> dict:
@@ -62,7 +63,7 @@ def agc_rx_completo(rx: list[dict], g: Globais, gamas: list[tuple], manual: tupl
     cands, jan, dets = [], [], []
     for f, pl in zip(fs, pins):
         dmn, dmx = (float(x) for x in det_gama(g, f))
-        c = agc.candidatos_rx(rx, f, g.caminho_rx, b)
+        c = agc.candidatos_rx(rx, f, g.caminho_rx, banda_ruido(g, f), g.f_comut)
         cands.append(c)
         dets.append((dmn, dmx))
         jan.append(agc.janela_alvo(c, pl, dmn, dmx, g.tol, g.margem_p1db))
@@ -176,14 +177,14 @@ def varrimento_rx(rx: list[dict], tx: list[dict], g: Globais, alvo: float, passo
     (estado dos ATT × LNA com bypass) são analisadas de uma vez em todas as frequências."""
     fs = freqs_banda(g, passo)
     b = banda_ruido(g)
-    ktb = cd.ktb_dbm(b)
+    ktbs = [cd.ktb_dbm(banda_ruido(g, float(x))) for x in fs]
     lna = [False, True] if cd.tem(rx, *cp.GRUPOS_LNA) else [False]
     atts = cp.ATT_ESTADOS if cd.tem(rx, "HMC425A") else [0.0]
     n_att = cd.n_atenuadores(rx)
     combos = []
     for byp in lna:
         for a in atts:
-            r = cd.analisar(rx, fs, cd.Estado(att=a, caminho=g.caminho_rx, lna_bypass=byp, erro_att_tipico=False))
+            r = cd.analisar(rx, fs, cd.Estado(att=a, caminho=g.caminho_rx, f_comut=g.f_comut, lna_bypass=byp, erro_att_tipico=False))
             m = r.marg0 if r.n else np.full((1, len(fs)), INF)
             i = np.argmin(m, axis=0)
             combos.append((a, byp, r, m[i, np.arange(len(fs))], [r.andares[k].nome if r.n else "—" for k in i]))
@@ -194,7 +195,7 @@ def varrimento_rx(rx: list[dict], tx: list[dict], g: Globais, alvo: float, passo
     for j, f in enumerate(fs):
         cands = [{"att": a, "att_total": a * n_att, "lna_bypass": byp,
                   "g": {k: float(v[j]) for k, v in r.g_tot.items()},
-                  "nf": {k: float(v[j]) for k, v in r.nf_tot.items()}, "ktb": ktb,
+                  "nf": {k: float(v[j]) for k, v in r.nf_tot.items()}, "ktb": ktbs[j],
                   "marg0": float(m0[j]), "critico": crit[j]} for a, byp, r, m0, crit in combos]
         pins = grelha_pin(*gamas[j])
         dmn, dmx = float(dmin[j]), float(dmax[j])

@@ -4,7 +4,7 @@
 import pandas as pd
 import streamlit as st
 
-from sirfa import cadeia as cd, ligacao as lg
+from sirfa import analise as an, cadeia as cd, ligacao as lg
 from sirfa.parametros import det_gama
 from ui import estado, relatorio
 
@@ -52,6 +52,17 @@ for lat in r_tx.laterais():
             f"{dmn:+g} a {dmx:+g} dBm", OK if ok else FALHA)
 if not r_tx.laterais():
     add("TX", "Detetor TX (porta acoplada)", "—", "—", "—", AV, "a cadeia TX não tem acoplador com saída lateral")
+for iso in r_tx.isoladas(rl_ant=g.rl_ant_tx):
+    for j, f in enumerate(fs):
+        dmn, dmx = (float(v) for v in det_gama(g, f))
+        lo, hi = float(iso["P"]["min"][j]), float(iso["P"]["max"][j])
+        add("TX", f"{iso['nome']}: dentro da gama do AD8318", f, f"{lo:+.1f} a {hi:+.1f} dBm",
+            f"{dmn:+g} a {dmx:+g} dBm", OK if dmn <= lo and hi <= dmx else FALHA,
+            f"antena com return loss {g.rl_ant_tx:g} dB; mín. sem cancelamento de fase")
+        d = float(iso["refletida"]["typ"][j] - iso["fuga"]["max"][j])
+        add("TX", f"{iso['nome']}: refletida acima da fuga direta", f, f"{d:+.1f} dB", "≥ 0 dB",
+            OK if d >= 0 else AV, "refletida típica − fuga máx. (diretividade mín. 20 dB); abaixo de 0 a leitura "
+            "é dominada pela fuga e não pela antena")
 pa = nv["typ"][-1]
 add("TX", "Potência típica na antena TX (informativo)", " / ".join(f"{f:g}" for f in fs),
     " / ".join(f"{v:+.1f} dBm" for v in pa), "—", "—")
@@ -91,7 +102,7 @@ for j, f in enumerate(fs):
     st_t, st_p = fraco["snr"]["typ"], fraco["snr"]["pior"]
     add("RX", "SNR do sinal fraco (típ. / pior)", f, f"{st_t:.1f} / {st_p:.1f} dB", f"≥ {g.snr_min:g} dB",
         OK if st_p >= g.snr_min else (AV if st_t >= g.snr_min else FALHA),
-        f"B = {A['b_ghz']:g} GHz, NF {fraco['nf']['typ']:.2f} dB")
+        f"B = {an.banda_ruido(g, f):g} GHz, NF {fraco['nf']['typ']:.2f} dB")
 
 # ---------------------------------------------------------------- RX em toda a banda
 V = estado.varrimento_rx(g)
@@ -135,7 +146,7 @@ for grp in ("TX", "RX", "Ligação"):
     st.dataframe(df[df["Grupo"] == grp].drop(columns="Grupo"), width="stretch", hide_index=True)
 st.caption("SNR: «atenção» quando o típico cumpre e o pior caso não. Pior caso de SNR = NF máx. com ganhos mín.")
 
-avisos = sorted(set(r_tx.avisos + estado.analisar(rx, fs, cd.Estado(caminho=g.caminho_rx,
+avisos = sorted(set(r_tx.avisos + estado.analisar(rx, fs, cd.Estado(caminho=g.caminho_rx, f_comut=g.f_comut,
                                                                      erro_att_tipico=False)).avisos))
 if avisos:
     st.markdown("**Avisos sobre os dados**")
