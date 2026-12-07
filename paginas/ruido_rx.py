@@ -16,18 +16,19 @@ g = estado.globais()
 _, rx = estado.cadeias(g)
 fs = [g.f1, g.f2]
 gamas = estado.gamas(g)
-b_ghz = an.banda_ruido(g)
-ktb = cd.ktb_dbm(b_ghz)
+B = {f: an.banda_ruido(g, f) for f in fs}          # no caminho «auto» depende da frequência
+KTB = {f: cd.ktb_dbm(b) for f, b in B.items()}
 st.title("Ruído e compressão RX")
-st.caption(f"Cadeia: **{g.rx_preset}**. Banda de ruído B = {b_ghz:g} GHz (filtro RX em {g.caminho_rx}) → "
-           f"kT₀B = {ktb:.1f} dBm. Fórmulas em «Fontes e fórmulas».")
+st.caption(f"Cadeia: **{g.rx_preset}**. Banda de ruído B = " + " / ".join(f"{B[f]:g}" for f in fs)
+           + f" GHz a {fs[0]:g} / {fs[1]:g} GHz (filtro RX em {g.caminho_rx}) → kT₀B = "
+           + " / ".join(f"{KTB[f]:.1f}" for f in fs) + " dBm. Fórmulas em «Fontes e fórmulas».")
 
 c = st.columns([2, 1.3])
 att_sel = c[0].select_slider("Estado dos atenuadores (dB, cada) para a NF ao longo da cadeia e a tabela",
                              options=cp.ATT_ESTADOS, value=0.0, disabled=not cd.tem(rx, "HMC425A"), key="rr_att")
 lnab = c[1].radio("LNA com bypass", ["A amplificar", "Em bypass"], horizontal=True, key="rr_lnab",
                   disabled=not cd.tem(rx, *cp.GRUPOS_LNA)) == "Em bypass"
-est = cd.Estado(att=att_sel, caminho=g.caminho_rx, lna_bypass=lnab, erro_att_tipico=False)
+est = cd.Estado(att=att_sel, caminho=g.caminho_rx, f_comut=g.f_comut, lna_bypass=lnab, erro_att_tipico=False)
 
 # ---------------------------------------------------------------- NF acumulada
 st.markdown(f"**Figura de ruído acumulada (antena → saída de cada andar), atenuadores a {att_sel:g} dB**")
@@ -66,7 +67,8 @@ for k, nome in enumerate(comp):
     for j, f in enumerate(fs):
         col = j + 1
         pmin, pmax = gamas[j]
-        Rs = [estado.analisar(rows, [f], cd.Estado(att=s, caminho=g.caminho_rx, lna_bypass=lnab,
+        ktb = KTB[f]
+        Rs = [estado.analisar(rows, [f], cd.Estado(att=s, caminho=g.caminho_rx, f_comut=g.f_comut, lna_bypass=lnab,
                                                     erro_att_tipico=False)) for s in sts]
         xs = sts if len(sts) > 1 else [0.0, 31.5]
         rep = (lambda v: v) if len(sts) > 1 else (lambda v: v * 2)

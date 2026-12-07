@@ -87,7 +87,22 @@ with t4:
 - **ADRF5019:** 0,8 dB (típico da tabela 1) usado como pior caso.
 - **PDR06390:** típico 6 dB (indicado); a segunda saída (RX_OUT) é monitorização e não entra nas contas.
 - **Detetor TX** na porta acoplada do acoplador (FPC06076); não há switch RX/TX nem fuga por esse caminho.
-- **Bias-tees e proteções** com a perda escrita na tabela (0 dB enquanto a peça não está escolhida).
+- **Detetor TX isolado** (2.º AD8318, esquema v0.7) na porta isolada do FPC06076. Recebe duas ondas: a fuga
+  direta da entrada (isolamento do S4P, pior caso 40 dB = acoplamento mín. 20 dB + diretividade mín. 20 dB) e
+  a onda refletida pela antena (return loss da antena na barra lateral: **pressuposto**, 10 dB por omissão, porque
+  as antenas ainda não estão escolhidas), que volta
+  pela ESD e chega à porta isolada com o acoplamento inverso. Típico = soma de potências; máx. = soma em fase;
+  mín. = soma de potências dos mínimos (não inclui o cancelamento em oposição de fase).
+- **Proteção ESD:** ESD106-B1-W0201 nas duas antenas, com a perda típica da Figure 9 do datasheet (sem máximo).
+- **Bias do PMA3-14LN+** (bobinas de 900 nH): não entra como bloco; os valores do datasheet já foram medidos com
+  as bobinas L1/L2 do circuito da Fig. 1 (Coilcraft 0402DF-901XJRU). Vale se a placa usar a mesma bobina.
+- **Bias-tees e proteções genéricas** com a perda escrita na tabela (0 dB enquanto a peça não está escolhida).
+- **Filtro comutado, caminho «auto»:** LFCN-6000D+ até à frequência de comutação e bypass acima. 6 GHz por omissão,
+  pelos datasheets: o LFCN-6000D+ só tem perda especificada até 6 GHz (≤ 1,2 dB; −3 dB a 6,8 GHz) e o LFCW-8000+
+  só garante rejeição a partir de 11 GHz (≥ 20 dB em 11–12 GHz, ≥ 30 dB em 12–15,5 GHz). Sem o LFCN-6000D+, a
+  2.ª harmónica só tem rejeição garantida para f ≥ 5,5 GHz, por isso a comutação tem de ficar entre 5,5 e 6 GHz;
+  a 6 GHz, a 2.ª harmónica no bypass cai acima de 12 GHz (≥ 30 dB). A banda de ruído RX segue o caminho em cada
+  frequência.
 - **Diagrama v34:** amplificador TX = PMA3-14LN+ (sem bias-tees: VDD pelo RF-OUT); passa-baixo LFCW-8000+ fixo
   (no diagrama «LCFW-8000+») e filtro comutado LFCN-6000D+ | bypass nas duas cadeias.
 - **LFCN-6000D+ e LFCW-8000+:** típico das tabelas dos datasheets a +25 °C, interpolado linearmente em dB entre

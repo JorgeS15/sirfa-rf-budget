@@ -49,13 +49,17 @@ def render() -> Globais:
                          help=_h("nivel_adf"))
         att_tx = st.select_slider("Atenuação TX (dB)", options=cp.ATT_ESTADOS, value=D.att_tx, key="g_att_tx",
                                   help=_h("att_tx"))
-        cam_tx = st.radio("Filtro TX", ["filtros", "bypass"], horizontal=True, key="g_caminho_tx",
-                          format_func=lambda v: "Filtros" if v == "filtros" else "Bypass", help=_h("caminho_tx"))
+        cam_tx = st.radio("Filtro TX", ["auto", "filtros", "bypass"], horizontal=True, key="g_caminho_tx",
+                          format_func=lambda v: {"auto": "Auto", "filtros": "Filtros", "bypass": "Bypass"}[v], help=_h("caminho_tx"))
         suave = st.checkbox("ADF4372 suavizado (250 MHz)", value=D.adf_suave, key="g_adf_suave", help=_h("adf_suave"))
+        rl_ant = st.number_input("Return loss da antena TX (dB) — pressuposto", 0.0, 60.0, D.rl_ant_tx, 0.5, key="g_rl_ant_tx",
+                                 help=_h("rl_ant_tx"))
 
     with sb.expander("RX — sinal na antena e filtro", expanded=True):
-        cam_rx = st.radio("Filtro RX", ["filtros", "bypass"], horizontal=True, key="g_caminho_rx",
-                          format_func=lambda v: "Filtros" if v == "filtros" else "Bypass", help=_h("caminho_rx"))
+        cam_rx = st.radio("Filtro RX", ["auto", "filtros", "bypass"], horizontal=True, key="g_caminho_rx",
+                          format_func=lambda v: {"auto": "Auto", "filtros": "Filtros", "bypass": "Bypass"}[v], help=_h("caminho_rx"))
+        f_comut = st.number_input("Comutação do filtro, TX e RX (GHz)", 0.5, 20.0, D.f_comut, 0.05, key="g_f_comut",
+                                  disabled="auto" not in (cam_tx, cam_rx), help=_h("f_comut"))
         modo = st.radio("Origem do sinal na antena RX", ["gama", "radar"], key="g_sinal_modo",
                         format_func=lambda v: "Gama definida" if v == "gama" else "Equação do radar",
                         help="Gama definida: Pin mínimo e máximo escritos aqui. Equação do radar: calculado a "
@@ -130,7 +134,7 @@ def render() -> Globais:
         st.rerun()
 
     g = Globais(tx_preset=tx_preset, rx_preset=rx_preset, f1=f1, f2=f2, nivel_adf=nivel, att_tx=att_tx,
-                caminho_tx=cam_tx, adf_suave=suave, caminho_rx=cam_rx, sinal_modo=modo, pin_min=pmin, pin_max=pmax,
+                caminho_tx=cam_tx, adf_suave=suave, rl_ant_tx=rl_ant, f_comut=f_comut, caminho_rx=cam_rx, sinal_modo=modo, pin_min=pmin, pin_max=pmax,
                 dist_mm=dist, dist_tol_mm=tol_d, g_ant_max=gmax, g_ant_min=gmin, rcs_max=rmax, rcs_min=rmin,
                 d_ant_mm=dant, iso_ant=iso, det1_min=d1a, det1_max=d1b, det2_min=d2a, det2_max=d2b,
                 alvo_modo=alvo_modo, alvo_manual=alvo_man, tol=tol, margem_p1db=marg, regra_bypass=regra,

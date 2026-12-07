@@ -17,8 +17,8 @@ _, rx = estado.cadeias(g)
 fs = [g.f1, g.f2]
 r_tx = estado.tx_ponto(g)
 pt = an.potencia_antena_tx(r_tx)
-b_ghz = an.banda_ruido(g)
-ktb = cd.ktb_dbm(b_ghz)
+KTB = [cd.ktb_dbm(an.banda_ruido(g, f)) for f in fs]     # no caminho «auto» B depende da frequência
+b_txt = " / ".join(f"{an.banda_ruido(g, f):g}" for f in fs)
 iso = g.iso_ant if g.iso_ant > 0 else None
 
 st.title("Ligação pelo ar")
@@ -39,7 +39,7 @@ att_rx = c[3].select_slider("Atenuadores RX (dB, cada)", options=cp.ATT_ESTADOS,
 lnab = False
 if cd.tem(rx, *cp.GRUPOS_LNA):
     lnab = st.radio("LNA com bypass", ["A amplificar", "Em bypass"], horizontal=True, key="lg_lnab") == "Em bypass"
-r_rx = estado.analisar(rx, fs, cd.Estado(att=att_rx, caminho=g.caminho_rx, lna_bypass=lnab, erro_att_tipico=False))
+r_rx = estado.analisar(rx, fs, cd.Estado(att=att_rx, caminho=g.caminho_rx, f_comut=g.f_comut, lna_bypass=lnab, erro_att_tipico=False))
 det = grand == "Entrada do detetor"
 
 CASOS = (("máx.", "max", g.g_ant_max, g.rcs_max, None), ("mín.", "min", g.g_ant_min, g.rcs_min, "dash"))
@@ -61,7 +61,7 @@ for j, f in enumerate(fs):
         fig.add_hrect(y0=dmn, y1=dmx, fillcolor=gr.DET_FILL, line_width=0, layer="below",
                       annotation_text="gama AD8318", annotation_position="top left", row=1, col=j + 1)
         gr.linhas_det(fig, dmn, dmx, row=1, col=j + 1)
-        n_det = ktb + float(r_rx.nf_tot["typ"][j]) + float(r_rx.g_tot["typ"][j])
+        n_det = KTB[j] + float(r_rx.nf_tot["typ"][j]) + float(r_rx.g_tot["typ"][j])
         fig.add_hline(y=n_det, line=dict(color="#777", dash="dot"), annotation_text=f"ruído {n_det:.1f} dBm",
                       annotation_position="bottom right", row=1, col=j + 1)
     ff = float(lg.campo_distante_m(d_ant, f)) * 1000
@@ -117,7 +117,7 @@ gant = (g.g_ant_max + g.g_ant_min) / 2
 rows_c = []
 for j, f in enumerate(fs):
     gr_t, nf_t = float(r_rx.g_tot["typ"][j]), float(r_rx.nf_tot["typ"][j])
-    ruido = ktb + nf_t + gr_t
+    ruido = KTB[j] + nf_t + gr_t
     p_t = float(pt["typ"][j])
     tag_off = p_t + float(lg.perda_radar_db(gant, gant, f, rcs_off, g.dist_mm / 1000))
     tag_on = tag_off - prof
@@ -133,7 +133,7 @@ for j, f in enumerate(fs):
                    "Mergulho visível no detetor (dB)": f"{off - on:.1f}",
                    "Perdido (dB)": f"{prof - (off - on):.1f}"})
 st.dataframe(pd.DataFrame(rows_c), width="stretch", hide_index=True)
-st.caption(f"Ruído = kT₀B + NF + G (B = {b_ghz:g} GHz, cadeia RX com os atenuadores escolhidos acima). "
+st.caption(f"Ruído = kT₀B + NF + G (B = {b_txt} GHz a f1 / f2, cadeia RX com os atenuadores escolhidos acima). "
            "G antenas = média dos casos máx./mín. Soma de potências (fases desconhecidas): com fases em oposição "
            "o mergulho pode até inverter-se. Um detetor de potência (AD8318) mede só a magnitude; subtrair o fundo "
            "medido sem tag (como no DWFP) ou time-gating (Amorim 2019) exigem fase.")

@@ -159,6 +159,18 @@ def svg(tx: list[dict], rx: list[dict], r_tx: cd.Resultado, r_rx: cd.Resultado, 
         el.append(_num(x + W / 2 + 14, y_rx + H + 20, nint))
         el.append(f'<text x="{x + W / 2}" y="{y_rx + H + 54}" class="t">RX_OUT</text>'
                   f'<text x="{x + W / 2}" y="{y_rx + H + 68}" class="s">monitorização (não calculada)</text>')
+    # porta isolada do acoplador (2.º AD8318, esquema v0.7): a seguir à porta acoplada, sem mudar a numeração v34
+    iso = next((a for a in r_tx.andares if a.isolada), None)
+    if pos_cpl is not None and iso is not None:
+        x = pos_cpl + W + GAP
+        nint += 1
+        el.append(f'<path d="M{pos_cpl + W - 14},{y_tx + H} L{pos_cpl + W - 14},{y_tx + H + 30} '
+                  f'L{x + W / 2},{y_tx + H + 30} L{x + W / 2},{y_tx + H + 52}" fill="none" stroke="#7ea6e0" '
+                  f'stroke-width="2" marker-end="url(#ponta)"/>')
+        el.append(_num(x + W / 2 + 14, y_tx + H + 42, nint))
+        l4 = f"refl. {_fmt(iso.isolada['ref']['typ'][0])} / {_fmt(iso.isolada['ref']['typ'][1])} dB"
+        el.append(_caixa(x, y_tx + H + 54, "Detetor TX isolado", "AD8318", "porta isolada", linha4=l4,
+                         alerta="det_iso" in alertas_tx, h=80))
     el.append(f'<text x="{x0}" y="{y_rx + H + 92}" class="ar" text-anchor="start">Ganho típico por bloco: '
               f'{_fmt(f1).lstrip("+")} GHz / {_fmt(f2).lstrip("+")} GHz. Tracejado = peça por escolher '
               f'(valor da tabela). Vermelho = acima do P1dB mínimo ou fora da gama do detetor no ponto de '

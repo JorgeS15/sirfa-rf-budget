@@ -37,7 +37,8 @@ IP_SETS = {"typ": ("typ", "typ"), "melhor": ("min", "max"), "pior": ("max", "min
 class Estado:
     """Estado dos elementos comutáveis de uma cadeia."""
     att: float = 0.0               # estado de TODOS os HMC425A da cadeia (um só controlo)
-    caminho: str = "filtros"       # "filtros" ou "bypass" no filtro comutado
+    caminho: str = "filtros"       # "filtros", "bypass" ou "auto" (filtros até f_comut, bypass acima)
+    f_comut: float = 6.0           # GHz — só no caminho «auto»
     lna_bypass: bool = False       # grupos «… com bypass» em bypass
     nivel_adf: float = -1.0        # dBm por saída (só cadeias com ADF4372)
     adf_suave: bool = True
@@ -65,6 +66,12 @@ def expandir(linhas: list[dict], est: Estado) -> list[dict]:
             if est.caminho == "bypass":
                 out += [{"Bloco": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 1", "Grupo": nm},
                         {"Bloco": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 2", "Grupo": nm}]
+            elif est.caminho == "auto":
+                # três andares em todas as frequências; acima de f_comut cada um troca pelo «Alt» (bypass)
+                out += [{"Bloco": "ADRF5019 RF1", "Alt": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 1", "Grupo": nm},
+                        {"Bloco": "LFCN-6000D+", "Alt": "Caminho direto", "Etiqueta": "LFCN | bypass (auto)",
+                         "Grupo": nm},
+                        {"Bloco": "ADRF5019 RF1", "Alt": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 2", "Grupo": nm}]
             else:
                 out += [{"Bloco": "ADRF5019 RF1", "Etiqueta": f"SW {nm} 1", "Grupo": nm},
                         {"Bloco": "LFCN-6000D+", "Etiqueta": "LFCN-6000D+", "Grupo": nm},
@@ -129,6 +136,29 @@ class Resultado:
         i = np.argmin(np.min(m, axis=1)) if self.n else 0
         return np.min(m, axis=0), int(i), (self.andares[i].nome if self.n else "—")
 
+    def isoladas(self, p_in: dict | None = None, rl_ant: float = 10.0) -> list[dict]:
+        """Portas isoladas de acopladores (2.º AD8318 do TX). Duas ondas chegam lá:
+          fuga direta ... entrada do acoplador + isolamento (limitada pela diretividade);
+          refletida ..... saída da cadeia (antena) − return loss da antena, de volta pelos andares a seguir ao
+                          acoplador (ESD), + acoplamento inverso saída → porta isolada.
+        Soma: típico = soma de potências (fase desconhecida); máx. = soma coerente dos máximos (em fase);
+        mín. = soma de potências dos mínimos (não inclui o cancelamento em oposição de fase)."""
+        nv = self.niveis(p_in)
+        out = []
+        for i, a in enumerate(self.andares):
+            if not a.isolada:
+                continue
+            depois = {k: self.cum[k][-1] - self.cum[k][i] for k in ("typ", "min", "max")}   # ≤ 0
+            fwd = {k: nv[k][i] + a.isolada["fwd"][k] for k in ("typ", "min", "max")}
+            ref = {k: nv[k][-1] - rl_ant + depois[k] + a.isolada["ref"][k] for k in ("typ", "min", "max")}
+            w = lambda x: 10 ** (np.asarray(x) / 10)   # noqa: E731
+            tot = {"typ": 10 * np.log10(w(fwd["typ"]) + w(ref["typ"])),
+                   "min": 10 * np.log10(w(fwd["min"]) + w(ref["min"])),
+                   "max": 20 * np.log10(np.sqrt(w(fwd["max"])) + np.sqrt(w(ref["max"])))}
+            out.append({"nome": a.isolada["nome"], "andar": a.nome, "i": i, "P": tot, "fuga": fwd, "refletida": ref,
+                        "rl_ant": rl_ant})
+        return out
+
     def laterais(self, p_in: dict | None = None) -> list[dict]:
         """Saídas laterais (ex.: porta acoplada → detetor TX): nível = entrada do andar + G lateral."""
         nv = self.niveis(p_in)
@@ -152,9 +182,13 @@ def analisar(linhas: list[dict], f, est: Estado | None = None) -> Resultado:
             fonte = cp.adf4372(f, est.nivel_adf, est.adf_suave)
             continue
         linha.append(r["Linha"])
-        ands.append(cp.avaliar(b, f, r.get("Etiqueta") or "", att=est.att, erro_tip=est.erro_att_tipico,
-                               g_tabela=_num(r.get("G (dB)")),
-                               nf_tabela=_num(r.get("NF (dB)")), op1_tabela=_num(r.get("OP1dB (dBm)"))))
+        kw = dict(att=est.att, erro_tip=est.erro_att_tipico, g_tabela=_num(r.get("G (dB)")),
+                  nf_tabela=_num(r.get("NF (dB)")), op1_tabela=_num(r.get("OP1dB (dBm)")))
+        if r.get("Alt"):
+            ands.append(_mesclar(cp.avaliar(b, f, r.get("Etiqueta") or "", **kw),
+                                 cp.avaliar(r["Alt"], f, r.get("Etiqueta") or "", **kw), f <= est.f_comut + 1e-9, f))
+        else:
+            ands.append(cp.avaliar(b, f, r.get("Etiqueta") or "", **kw))
     n, nf_ = len(ands), len(f)
     G = {k: np.array([a.G[k] for a in ands]).reshape(n, nf_) for k in ("typ", "min", "max")}
     cum = {k: np.cumsum(G[k], axis=0) for k in G}
@@ -209,7 +243,38 @@ def analisar(linhas: list[dict], f, est: Estado | None = None) -> Resultado:
     return Resultado(f, ands, fonte, cum, nf_cum, ip1, marg0, marg0_t, (up, dn), avisos, linha)
 
 
-def banda_ruido_ghz(caminho: str, bp_lo: float, bp_hi: float, bw_bypass: float) -> float:
+def _mesclar(a: cp.Andar, b: cp.Andar, usa_a: np.ndarray, f: np.ndarray) -> cp.Andar:
+    """Andar do caminho «auto»: valores de «a» (filtros) onde usa_a, de «b» (bypass) no resto."""
+    def tri(x, y):
+        return {k: np.where(usa_a, x[k], y[k]) for k in ("typ", "min", "max")}
+
+    def rl(x, y):
+        if x is None and y is None:
+            return None
+        x = np.full(f.shape, 200.0) if x is None else x    # caminho direto: sem reflexão
+        y = np.full(f.shape, 200.0) if y is None else y
+        return np.where(usa_a, x, y)
+
+    av = list(b.avisos) if not np.all(usa_a) else []
+    if np.any(usa_a):
+        filtro_fora = np.any(usa_a & (f > cp.LFCN6_CORTE + 1e-9))
+        av += [m for m in a.avisos if filtro_fora or "fora da banda passante" not in m]
+    return cp.Andar(a.nome, a.peca, a.tipo, tri(a.G, b.G), tri(a.NF, b.NF), tri(a.IP1, b.IP1), None, None,
+                    rl(a.rl_in, b.rl_in), rl(a.rl_out, b.rl_out), None, sorted(set(av)))
+
+
+def caminho_em(caminho: str, f: float, f_comut: float) -> str:
+    """Caminho efetivo do filtro comutado numa frequência («auto» resolve-se para «filtros» ou «bypass»)."""
+    if caminho != "auto":
+        return caminho
+    return "filtros" if f <= f_comut + 1e-9 else "bypass"
+
+
+def banda_ruido_ghz(caminho: str, bp_lo: float, bp_hi: float, bw_bypass: float, f: float | None = None,
+                    f_comut: float = 6.0) -> float:
+    """Banda de ruído RX. No caminho «auto» depende da frequência; sem f dá-se o pior caso (bypass)."""
+    if caminho == "auto":
+        caminho = "bypass" if f is None else caminho_em(caminho, f, f_comut)
     return bw_bypass if caminho == "bypass" else max(bp_hi - bp_lo, 1e-6)
 
 

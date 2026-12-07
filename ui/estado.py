@@ -47,8 +47,8 @@ def _agc_rx(rx_json: str, g_json: str, gamas_json: str, manual_json: str):
 
 
 @st.cache_data(show_spinner=False, max_entries=32)
-def _grelha_tx(tx_json: str, caminho: str, suave: bool):
-    return agc.grelha_tx(json.loads(tx_json), cp.F_CURVAS, caminho, suave)
+def _grelha_tx(tx_json: str, caminho: str, suave: bool, f_comut: float = 6.0):
+    return agc.grelha_tx(json.loads(tx_json), cp.F_CURVAS, caminho, suave, f_comut)
 
 
 @st.cache_data(show_spinner=False, max_entries=128)
@@ -80,7 +80,7 @@ def agc_rx(g: Globais | None = None, manual: tuple | None = None) -> dict:
 def grelha_tx(caminho: str, g: Globais | None = None) -> dict:
     g = g or globais()
     tx, _ = cadeias(g)
-    return _grelha_tx(_k(tx), caminho, g.adf_suave)
+    return _grelha_tx(_k(tx), caminho, g.adf_suave, g.f_comut)
 
 
 @st.cache_data(show_spinner="A calcular o AGC RX em toda a banda…", max_entries=32)

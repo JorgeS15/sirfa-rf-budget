@@ -70,3 +70,27 @@ def test_rx():
 if __name__ == "__main__":
     test_rx()
     print("RX OK")
+
+
+def test_v07():
+    """Esquema v0.7: caminho «auto» = filtros até f_comut e bypass acima; porta isolada do FPC06076."""
+    import numpy as np
+    from sirfa import presets as ps
+    tx = ps.TX_PRESETS[ps.TX_ATIVO]
+    F = np.round(np.arange(4.0, 8.001, 0.25), 2)
+    r = {c: cd.analisar(tx, F, cd.Estado(caminho=c, f_comut=6.0)) for c in ("auto", "filtros", "bypass")}
+    out = {c: r[c].niveis()["typ"][-1] for c in r}
+    abaixo, acima = F <= 6.0, F > 6.0
+    assert np.allclose(out["auto"][abaixo], out["filtros"][abaixo])
+    assert np.allclose(out["auto"][acima], out["bypass"][acima])
+    iso = r["auto"].isoladas(rl_ant=10.0)
+    assert len(iso) == 1 and np.all(iso[0]["P"]["max"] >= iso[0]["P"]["typ"])
+    assert np.all(iso[0]["P"]["typ"] >= iso[0]["P"]["min"])
+    # fuga máxima limitada pela especificação: isolamento ≥ 40 dB (acoplamento 20 dB + diretividade 20 dB)
+    i = iso[0]["i"]
+    assert np.all(iso[0]["fuga"]["max"] <= r["auto"].niveis()["max"][i] - 40.0 + 1e-9)
+
+
+if __name__ == "__main__":
+    test_v07()
+    print("v0.7 OK")

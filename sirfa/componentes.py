@@ -26,6 +26,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 DADOS = os.path.join(AQUI, "dados")
 _CURVAS = pd.read_csv(os.path.join(DADOS, "curvas_tx.csv"))
 _ERRO = pd.read_csv(os.path.join(DADOS, "hmc425a_erro.csv"))
+_FPC76 = pd.read_csv(os.path.join(DADOS, "fpc06076.csv"))   # do FPC06076_Data.s4p (gerar_fpc06076.py)
 F_CURVAS = _CURVAS["f_GHz"].values           # 4,00 … 8,00 GHz, passo de 10 MHz
 INF = float("inf")
 
@@ -70,6 +71,8 @@ class Andar:
     rl_out: np.ndarray | None = None
     lateral: dict | None = None   # saída lateral: {"nome", "G": tri} — nível = entrada do andar + G
     avisos: list = field(default_factory=list)
+    # porta isolada de um acoplador: {"nome", "fwd": tri (entrada → isolada), "ref": tri (saída → isolada)}
+    isolada: dict | None = None
 
 
 def _passivo(nome, peca, f, il_typ, il_max=None, il_min=None, ip1=INF, rl_in=None, rl_out=None,
@@ -117,10 +120,20 @@ _LF6_VSWR = [1.03, 1.07, 1.37, 1.24, 3.31, 15.96, 17.22, 19.76]
 LFCN6_CORTE = 6.0      # GHz — fim da banda passante especificada do LFCN-6000D+
 
 
+def fpc06076(col: str, f) -> np.ndarray:
+    """Coluna de fpc06076.csv (S4P do fabricante, 3–9 GHz) interpolada em f."""
+    return np.interp(np.asarray(f, float), _FPC76["f_GHz"].values, _FPC76[col].values)
+
+
 def _rl_de_vswr(v):
     v = np.asarray(v, float)
     return -20 * np.log10((v - 1) / (v + 1))
 
+
+# ESD106-B1-W0201 — datasheet Infineon v2.2, Figure 9 «Insertion loss, measured in a 50 Ω system»,
+# digitalizada (página 10, 600 dpi; incerteza da leitura ≈ ±0,02 dB). Só típico.
+_ESD106_F = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
+_ESD106_IL = [0.04, 0.07, 0.11, 0.13, 0.16, 0.18, 0.21, 0.21, 0.23, 0.24]
 
 _PDR_F = [3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
 _PDR_IL = [5.70, 5.68, 5.64, 5.68, 5.80, 5.89, 5.87]
@@ -174,7 +187,10 @@ PECAS: dict[str, Peca] = {
         "PMA3-14LN+ (LNA, Mini-Circuits)", "PMA3-14LN+", "amp",
         "Tabela «Electrical Specifications» (+25 °C, +6 V), pontos a 2, 4, 8 e 10 GHz; entre eles "
         "interpolação linear [assunção]. Ganho mín./típ./máx.; NF e P1dB só típicos (sem P1dB mínimo "
-        "especificado); sem PSAT especificado."),
+        "especificado); sem PSAT especificado. Os valores foram medidos na placa TB-PMA3-14LN+ com o circuito "
+        "da Fig. 1 (nota 1 da tabela), que já inclui as bobinas de polarização L1/L2 de 900 nH (Coilcraft "
+        "0402DF-901XJRU) e o R1 de 510 Ω: o bias não entra como bloco à parte, desde que a placa use as "
+        "mesmas bobinas."),
     "ADRF5019 RF1": Peca(
         "ADRF5019 (switch, RFC↔RF1)", "ADRF5019", "pas",
         "Ficheiros .s3p a 25 °C (perda, return loss). Pior caso: 0,8 dB (tabela 1, 100 MHz–8 GHz; é um "
@@ -206,10 +222,16 @@ PECAS: dict[str, Peca] = {
         "gráfico «Coupling» digitalizado, banda 20–22 dB. Return loss mín. 15 dB. Linear (25 W)."),
     "FPC06076": Peca(
         "FPC06076 (acoplador 20 dB, SMT)", "Acoplador FPC06076", "pas",
-        "Datasheet Knowles FPC06076 (resumo no documento «acoplador-fpc06152» do projeto). Linha principal: "
-        "0,3 dB máx. (sem típico → 0,3 dB). Porta acoplada: banda 20–22 dB; típico = leituras aproximadas do "
-        "gráfico (≈ 22 dB a 4 GHz, ≈ 20,8 dB a 6 GHz, ≈ 22 dB a 8 GHz), interpoladas linearmente [assunção]. "
-        "Return loss mín. 15 dB; diretividade mín. 20 dB (não entra no balanço)."),
+        "Típico: FPC06076_Data.s4p da Knowles (medida de 2015, 10 MHz–20 GHz; sirfa/dados/fpc06076.csv). "
+        "Limites: datasheet (June 2024). Linha principal: típico 0,17–0,28 dB (S21), máx. 0,3 dB. Porta "
+        "acoplada: típico 20,8–21,9 dB (S4P), banda 20–22 dB. Porta isolada (2.º AD8318): fuga direta da "
+        "entrada = isolamento do S4P (42–57 dB); pior caso 40 dB = acoplamento mín. 20 dB + diretividade mín. "
+        "20 dB. Onda refletida pela antena: entra pela saída e chega à porta isolada com o acoplamento inverso "
+        "do S4P (20,8–21,9 dB), banda 20–22 dB [assunção: o datasheet só especifica o sentido direto; o S4P "
+        "mostra o mesmo valor nos dois sentidos]. Return loss mín. 15 dB (pior caso; o S4P dá 18–44 dB). "
+        "O .s4p numera as portas de outra forma (acoplada = 3, isolada = 4); os papéis seguem os valores medidos, que "
+        "batem com os gráficos do datasheet. Pinos: configuração 1 do datasheet (1 entrada, 2 saída, 3 isolada, "
+        "4 acoplada), a mesma do esquema v0.7."),
     "PDR06390": Peca(
         "PDR06390 (divisor resistivo)", "Divisor PDR06390", "pas",
         "Típico 6 dB (indicado pelo Jorge; ideal 6,02 dB). Mín.: curva «Typical Measured Performance» "
@@ -217,6 +239,11 @@ PECAS: dict[str, Peca] = {
         "simulação no datasheet). Linear. A segunda saída (RX_OUT) é só monitorização e não é calculada."),
     "Bias-tee": Peca("Bias-tee", "Bias-tee", "generico", "Perda escrita na tabela (0 dB enquanto a peça "
                      "não estiver escolhida).", usa_g=True),
+    "ESD106-B1-W0201": Peca(
+        "ESD106-B1-W0201 (proteção ESD, 0,13 pF)", "ESD106", "pas",
+        "Datasheet Infineon v2.2: Figure 9 (perda de inserção num sistema de 50 Ω) digitalizada: ≈ 0,13 dB a "
+        "4 GHz, 0,18 dB a 6 GHz, 0,21 dB a 8 GHz. Só típico (sem máximo no datasheet). C_L = 0,13 pF a "
+        "2,5 GHz. Linear (não comprime; clamping só acima de ±5,5 V)."),
     "Proteção ESD": Peca("Proteção ESD", "ESD", "generico", "Perda escrita na tabela (0 dB enquanto a peça "
                          "não estiver escolhida).", usa_g=True),
     "Proteção de entrada": Peca("Proteção de entrada", "Proteção", "generico", "Perda escrita na tabela.",
@@ -227,8 +254,9 @@ PECAS: dict[str, Peca] = {
     "Filtro comutado": Peca(
         "Filtro comutado (2× ADRF5019: LFCN-6000D+ | bypass)", "Filtro comutado", "grupo",
         "Diagrama v34. Caminho «filtros»: ADRF5019 (RF1) → LFCN-6000D+ (passa-baixo 6 GHz) → ADRF5019 (RF1). "
-        "Caminho «bypass»: ADRF5019 (RF2) → ADRF5019 (RF2). O caminho escolhe-se na barra lateral "
-        "(TX e RX à parte)."),
+        "Caminho «bypass»: ADRF5019 (RF2) → ADRF5019 (RF2). Caminho «auto»: filtros até à frequência de "
+        "comutação e bypass acima dela (por frequência). O caminho e a frequência de comutação escolhem-se "
+        "na barra lateral (TX e RX à parte)."),
     "HMC8410 com bypass": Peca(
         "HMC8410 com bypass (2× ADRF5019)", "HMC8410 c/ bypass", "grupo",
         "ADRF5019 → HMC8410 (a amplificar) ou caminho direto (bypass) → ADRF5019. O AGC RX decide."),
@@ -324,14 +352,28 @@ def avaliar(peca: str, f, nome: str = "", att: float = 0.0, g_tabela=None, nf_ta
                "G": {"typ": curva("cpl_coupling_dB", f), "min": _arr(-22.0, f), "max": _arr(-20.0, f)}}
         return _passivo(nome, peca, f, 0.3, rl_in=_arr(15.0, f), rl_out=_arr(15.0, f), avisos=av, lateral=lat)
     if peca == "FPC06076":
-        av.append("FPC06076: acoplamento típico de 3 leituras aproximadas do gráfico do datasheet")
+        if np.any(f < 3.0) or np.any(f > 9.0):
+            av.append("FPC06076: S4P extraído só de 3 a 9 GHz (dados das extremidades)")
+        cpl = fpc06076("cpl", f)
         lat = {"nome": "Porta acoplada (detetor TX)",
-               "G": {"typ": -np.interp(f, [4.0, 6.0, 8.0], [22.0, 20.8, 22.0]),
-                     "min": _arr(-22.0, f), "max": _arr(-20.0, f)}}
-        return _passivo(nome, peca, f, 0.3, rl_in=_arr(15.0, f), rl_out=_arr(15.0, f), avisos=av, lateral=lat)
+               "G": {"typ": cpl, "min": np.minimum(-22.0, cpl), "max": np.maximum(-20.0, cpl)}}
+        fwd = fpc06076("iso_fwd", f)
+        ref = fpc06076("cpl_rev", f)
+        iso = {"nome": "Porta isolada (detetor TX isolado)",
+               "fwd": {"typ": fwd, "min": fwd.copy(), "max": np.maximum(-40.0, fwd)},
+               "ref": {"typ": ref, "min": np.minimum(-22.0, ref), "max": np.maximum(-20.0, ref)}}
+        il = fpc06076("il", f)
+        a = _passivo(nome, peca, f, il, np.maximum(0.3, il), rl_in=_arr(15.0, f), rl_out=_arr(15.0, f),
+                     avisos=av, lateral=lat)
+        a.isolada = iso
+        return a
     if peca == "NCR2-113+":
         il = curva("balun_il_dB", f)
         return _passivo(nome, peca, f, il, np.maximum(2.7 + 0.60, il), rl_out=curva("balun_rl_dB", f), avisos=av)
+    if peca == "ESD106-B1-W0201":
+        if np.any(f > 10.0):
+            av.append("ESD106-B1-W0201: perda digitalizada só até 10 GHz")
+        return _passivo(nome, peca, f, np.interp(f, _ESD106_F, _ESD106_IL), avisos=av)
     if peca == "PDR06390":
         return _passivo(nome, peca, f, 6.0, 6.02 + 1.0, np.minimum(np.interp(f, _PDR_F, _PDR_IL), 6.0), avisos=av)
     if peca == "Caminho direto":
