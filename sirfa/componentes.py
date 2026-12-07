@@ -229,7 +229,9 @@ PECAS: dict[str, Peca] = {
         "20 dB. Onda refletida pela antena: entra pela saída e chega à porta isolada com o acoplamento inverso "
         "do S4P (20,8–21,9 dB), banda 20–22 dB [assunção: o datasheet só especifica o sentido direto; o S4P "
         "mostra o mesmo valor nos dois sentidos]. Return loss mín. 15 dB (pior caso; o S4P dá 18–44 dB). "
-        "No .s4p a porta acoplada é a 3 e a isolada a 4, ao contrário da configuração 1 do datasheet."),
+        "O .s4p numera as portas de outra forma (acoplada = 3, isolada = 4); os papéis seguem os valores medidos, que "
+        "batem com os gráficos do datasheet. Pinos: configuração 1 do datasheet (1 entrada, 2 saída, 3 isolada, "
+        "4 acoplada), a mesma do esquema v0.7."),
     "PDR06390": Peca(
         "PDR06390 (divisor resistivo)", "Divisor PDR06390", "pas",
         "Típico 6 dB (indicado pelo Jorge; ideal 6,02 dB). Mín.: curva «Typical Measured Performance» "

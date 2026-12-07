@@ -52,7 +52,7 @@ def render() -> Globais:
         cam_tx = st.radio("Filtro TX", ["auto", "filtros", "bypass"], horizontal=True, key="g_caminho_tx",
                           format_func=lambda v: {"auto": "Auto", "filtros": "Filtros", "bypass": "Bypass"}[v], help=_h("caminho_tx"))
         suave = st.checkbox("ADF4372 suavizado (250 MHz)", value=D.adf_suave, key="g_adf_suave", help=_h("adf_suave"))
-        rl_ant = st.number_input("Return loss da antena TX (dB)", 0.0, 60.0, D.rl_ant_tx, 0.5, key="g_rl_ant_tx",
+        rl_ant = st.number_input("Return loss da antena TX (dB) — pressuposto", 0.0, 60.0, D.rl_ant_tx, 0.5, key="g_rl_ant_tx",
                                  help=_h("rl_ant_tx"))
 
     with sb.expander("RX — sinal na antena e filtro", expanded=True):

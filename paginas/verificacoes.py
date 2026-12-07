@@ -58,7 +58,7 @@ for iso in r_tx.isoladas(rl_ant=g.rl_ant_tx):
         lo, hi = float(iso["P"]["min"][j]), float(iso["P"]["max"][j])
         add("TX", f"{iso['nome']}: dentro da gama do AD8318", f, f"{lo:+.1f} a {hi:+.1f} dBm",
             f"{dmn:+g} a {dmx:+g} dBm", OK if dmn <= lo and hi <= dmx else FALHA,
-            f"antena com return loss {g.rl_ant_tx:g} dB; mín. sem cancelamento de fase")
+            f"pressuposto: antena (por escolher) com return loss {g.rl_ant_tx:g} dB; mín. sem cancelamento de fase")
         d = float(iso["refletida"]["typ"][j] - iso["fuga"]["max"][j])
         add("TX", f"{iso['nome']}: refletida acima da fuga direta", f, f"{d:+.1f} dB", "≥ 0 dB",
             OK if d >= 0 else AV, "refletida típica − fuga máx. (diretividade mín. 20 dB); abaixo de 0 a leitura "

@@ -76,7 +76,7 @@ if nos_tx:
         tab_tx.loc[len(tab_tx)] = ["—", f"{L['nome']} (de {L['andar']})"] + \
             [fmt_tri(L["P"], j) for j in range(len(fs))]
     for L in estado.tx_ponto(g).isoladas(rl_ant=g.rl_ant_tx):
-        tab_tx.loc[len(tab_tx)] = ["—", f"{L['nome']} (de {L['andar']}; antena RL {g.rl_ant_tx:g} dB)"] + \
+        tab_tx.loc[len(tab_tx)] = ["—", f"{L['nome']} (de {L['andar']}; pressuposto: antena com RL {g.rl_ant_tx:g} dB)"] + \
             [fmt_tri(L["P"], j) for j in range(len(fs))]
         tab_tx.loc[len(tab_tx)] = ["—", "   ↳ só a onda refletida pela antena"] + \
             [fmt_tri(L["refletida"], j) for j in range(len(fs))]

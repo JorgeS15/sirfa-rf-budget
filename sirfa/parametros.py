@@ -67,10 +67,12 @@ META = {
     "caminho_tx": ("Caminho do filtro TX", "", "Filtro comutado: auto (filtro até à frequência de comutação, bypass "
                    "acima), filtros (LFCN-6000D+, passa-baixo 6 GHz, em toda a banda) ou bypass."),
     "f_comut": ("Frequência de comutação do filtro", "GHz", "Caminho «auto»: LFCN-6000D+ até este valor, bypass "
-                "acima. 6 GHz = fim da banda passante especificada do LFCN-6000D+ [assunção: regra por confirmar "
-                "pelo Jorge]."),
-    "rl_ant_tx": ("Return loss da antena TX", "dB", "Para o nível na porta isolada do acoplador (2.º AD8318). "
-                  "Antena por escolher: 10 dB (VSWR ≈ 1,9) [assunção]."),
+                "acima. Datasheets: o LFCN-6000D+ só tem perda especificada até 6 GHz (≤ 1,2 dB); o LFCW-8000+ fixo só "
+                "garante rejeição a partir de 11 GHz (≥ 20 dB; ≥ 30 dB em 12–15,5 GHz), por isso a 2.ª harmónica só "
+                "fica coberta sem o LFCN-6000D+ para f ≥ 5,5 GHz. Gama válida 5,5–6 GHz; 6 GHz dá ≥ 30 dB à 2.ª "
+                "harmónica no bypass."),
+    "rl_ant_tx": ("Return loss da antena TX", "dB", "PRESSUPOSTO AJUSTÁVEL: as antenas ainda não estão escolhidas. "
+                  "Usado só no nível da porta isolada do acoplador (2.º AD8318). 10 dB ≈ VSWR 1,9."),
     "adf_suave": ("ADF4372 suavizado", "", "Fig. 13 suavizada a 250 MHz (a ondulação de ~±0,7 dB pode ser da medição)."),
     "caminho_rx": ("Caminho do filtro RX", "", "Filtro comutado RX: auto, filtros ou bypass (como no TX)."),
     "sinal_modo": ("Origem do sinal RX", "", "Gama definida (Pin mín./máx.) ou equação do radar."),
