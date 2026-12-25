@@ -3,6 +3,12 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.6.1] - 2026-12-25
+
+### Fixed
+- Página web: os links do menu abrem bem num separador novo, e a lista de páginas que não cabem no menu usa a letra
+  do resto da página.
+
 ## [1.6.0] - 2026-12-25
 
 ### Added

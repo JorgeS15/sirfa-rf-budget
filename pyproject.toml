@@ -1,5 +1,5 @@
 [project]
 name = "sirfa-rf-budget"
-version = "1.6.0"
+version = "1.6.1"
 description = "Análise da cadeia RF (TX/RX) do leitor SIRFA — app Streamlit, também no browser"
 requires-python = ">=3.10"
