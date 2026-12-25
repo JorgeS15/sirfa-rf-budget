@@ -3,6 +3,11 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.7.1] - 2026-12-25
+
+### Fixed
+- Página Fontes: só a antena TX tem um condensador em série (C122). O C123 está na saída de teste RX_OUT.
+
 ## [1.7.0] - 2026-12-25
 
 ### Added
