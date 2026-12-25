@@ -6,16 +6,19 @@ import copy
 import json
 import math
 import os
+import sys
 
 from sirfa import componentes as cp
 
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FICHEIRO = os.path.join(AQUI, "presets.json")
+# Na página do GitHub (Python no browser) o ficheiro fica no IndexedDB do browser: ver web/index.html.
+NO_BROWSER = sys.platform == "emscripten"
+FICHEIRO = "/presets/presets.json" if NO_BROWSER else os.path.join(AQUI, "presets.json")
 FICHEIRO_ANTIGO = os.path.join(AQUI, "configs_rx.json")
 # Na Streamlit Community Cloud o repositório fica em /mount/src/<repo> e o disco é apagado a cada reinício
 # ou atualização: o presets.json gravado lá é temporário.
 NA_CLOUD = AQUI.replace("\\", "/").startswith("/mount/src") or bool(os.environ.get("SIRFA_CLOUD"))
-VERSAO = 5          # 5: ESD106-B1-W0201 nas duas antenas (os exemplos guardados com versões anteriores são substituídos)
+VERSAO = 5  # 5: ESD106-B1-W0201 nas duas antenas (os exemplos guardados com versões anteriores são substituídos)
 COLUNAS = ["Bloco", "Etiqueta", "G (dB)", "NF (dB)", "OP1dB (dBm)"]
 
 
@@ -23,7 +26,7 @@ def b(bloco: str, etiqueta: str = "", g=None, nf=None, op1=None) -> dict:
     return {"Bloco": bloco, "Etiqueta": etiqueta, "G (dB)": g, "NF (dB)": nf, "OP1dB (dBm)": op1}
 
 
-ESD = b("ESD106-B1-W0201", "ESD")      # decisão de 4/12/2026 (relatório v3, «protecao-esd»)
+ESD = b("ESD106-B1-W0201", "ESD")  # decisão de 4/12/2026 (relatório v3, «protecao-esd»)
 PB8 = b("LFCW-8000+", "Filtro PB 8 GHz")
 FRX = b("Filtro comutado", "Filtro RX")
 
@@ -34,37 +37,77 @@ FRX = b("Filtro comutado", "Filtro RX")
 TX_PRINCIPAL = "TX principal"
 TX_PRESETS = {
     TX_PRINCIPAL: [
-        b("ADF4372", "ADF4372"), b("NCR2-113+", "Balun"), b("HMC425A", "ATT TX"),
-        b("PMA3-14LN+", "Amplificador TX"), PB8, b("Filtro comutado", "Filtro TX"),
-        b("FPC06076", "Acoplador"), b("ESD106-B1-W0201", "ESD TX")],
+        b("ADF4372", "ADF4372"),
+        b("NCR2-113+", "Balun"),
+        b("HMC425A", "ATT TX"),
+        b("PMA3-14LN+", "Amplificador TX"),
+        PB8,
+        b("Filtro comutado", "Filtro TX"),
+        b("FPC06076", "Acoplador"),
+        b("ESD106-B1-W0201", "ESD TX"),
+    ],
 }
 
 # RX: amplificador sempre o PMA3-14LN+ e o divisor PDR06390 sempre logo a seguir ao 1.º LNA
 # (a 2.ª saída do divisor, RX_OUT, é só monitorização). Decisões do Jorge, 13/11/2026.
 RX_PRESETS = {
     "LNA → divisor → ATT → ATT": [
-        ESD, b("PMA3-14LN+", "LNA"), b("PDR06390", "Divisor"), b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"),
-        PB8, FRX],
+        ESD,
+        b("PMA3-14LN+", "LNA"),
+        b("PDR06390", "Divisor"),
+        b("HMC425A", "ATT 1"),
+        b("HMC425A", "ATT 2"),
+        PB8,
+        FRX,
+    ],
     "LNA → divisor → LNA → ATT → ATT": [
-        ESD, b("PMA3-14LN+", "LNA 1"), b("PDR06390", "Divisor"), b("PMA3-14LN+", "LNA 2"),
-        b("HMC425A", "ATT 1"), b("HMC425A", "ATT 2"), PB8, FRX],
+        ESD,
+        b("PMA3-14LN+", "LNA 1"),
+        b("PDR06390", "Divisor"),
+        b("PMA3-14LN+", "LNA 2"),
+        b("HMC425A", "ATT 1"),
+        b("HMC425A", "ATT 2"),
+        PB8,
+        FRX,
+    ],
     "LNA → divisor → ATT → LNA → ATT": [
-        ESD, b("PMA3-14LN+", "LNA 1"), b("PDR06390", "Divisor"), b("HMC425A", "ATT 1"),
-        b("PMA3-14LN+", "LNA 2"), b("HMC425A", "ATT 2"), PB8, FRX],
+        ESD,
+        b("PMA3-14LN+", "LNA 1"),
+        b("PDR06390", "Divisor"),
+        b("HMC425A", "ATT 1"),
+        b("PMA3-14LN+", "LNA 2"),
+        b("HMC425A", "ATT 2"),
+        PB8,
+        FRX,
+    ],
 }
 TX_ATIVO = TX_PRINCIPAL
 RX_ATIVO = next(iter(RX_PRESETS))
 # Nomes dos exemplos de versões anteriores: não são recarregados do presets.json
-_RETIRADOS = ("v29 — ", "LNA → ATT → ATT", "LNA → ATT → LNA → ATT", "1× PMA3-14LN+", "PMA3-14LN+ → ", "2× PMA3-14LN+", "Passa-alto antes do LNA")
+_RETIRADOS = (
+    "v29 — ",
+    "LNA → ATT → ATT",
+    "LNA → ATT → LNA → ATT",
+    "1× PMA3-14LN+",
+    "PMA3-14LN+ → ",
+    "2× PMA3-14LN+",
+    "Passa-alto antes do LNA",
+)
 
 # Conversão dos nomes de blocos das versões anteriores (configs_rx.json)
 _ANTIGOS = {
-    "Proteção ESD RX (pressupostos)": "Proteção ESD", "Proteção de entrada RX (pressupostos)": "Proteção de entrada",
-    "Bias-tee (pressupostos)": "Bias-tee", "HMC8410 (LNA)": "HMC8410", "PMA3-14LN+ (LNA)": "PMA3-14LN+",
+    "Proteção ESD RX (pressupostos)": "Proteção ESD",
+    "Proteção de entrada RX (pressupostos)": "Proteção de entrada",
+    "Bias-tee (pressupostos)": "Bias-tee",
+    "HMC8410 (LNA)": "HMC8410",
+    "PMA3-14LN+ (LNA)": "PMA3-14LN+",
     "HMC8410 com bypass (2× ADRF5019)": "HMC8410 com bypass",
-    "PMA3-14LN+ com bypass (2× ADRF5019)": "PMA3-14LN+ com bypass", "HMC425A (atenuador)": "HMC425A",
-    "ADRF5019 — RF1": "ADRF5019 RF1", "PDR06390 (divisor resistivo)": "PDR06390",
-    "FPC06152 — linha principal": "FPC06152", "Genérico": "Genérico",
+    "PMA3-14LN+ com bypass (2× ADRF5019)": "PMA3-14LN+ com bypass",
+    "HMC425A (atenuador)": "HMC425A",
+    "ADRF5019 — RF1": "ADRF5019 RF1",
+    "PDR06390 (divisor resistivo)": "PDR06390",
+    "FPC06152 — linha principal": "FPC06152",
+    "Genérico": "Genérico",
 }
 
 
@@ -75,8 +118,11 @@ def converter_antigo(linhas: list[dict], retirar_switch_detetor: bool = True) ->
     while i < len(linhas):
         r = linhas[i]
         nb = r.get("Bloco")
-        if nb == "ADRF5019 — filtro/bypass" and i + 2 < len(linhas) \
-                and linhas[i + 1].get("Bloco", "").startswith("Filtro RX"):
+        if (
+            nb == "ADRF5019 — filtro/bypass"
+            and i + 2 < len(linhas)
+            and linhas[i + 1].get("Bloco", "").startswith("Filtro RX")
+        ):
             out.append(b("Filtro comutado", "Filtro RX"))
             i += 3
             continue
@@ -131,7 +177,7 @@ def carregar() -> dict:
         for lado in ("tx", "rx"):
             for k, v in (g.get(lado) or {}).items():
                 if antigo and k in dados[lado]:
-                    continue        # exemplo de uma versão anterior: fica o exemplo atual
+                    continue  # exemplo de uma versão anterior: fica o exemplo atual
                 if isinstance(v, list) and not k.startswith(_RETIRADOS) and _valido(v, lado):
                     dados[lado][k] = limpar(v, cp.PECAS_TX if lado == "tx" else cp.PECAS_RX)
     except (OSError, ValueError):

@@ -16,14 +16,13 @@ def comprimento_onda_m(f_ghz):
 def perda_radar_db(g_tx_dbi, g_rx_dbi, f_ghz, rcs_dbsm, dist_m):
     """Pr/Pt = Gt·Gr·λ²·σ / ((4π)³·R⁴), em dB (negativo = perda)."""
     lam = comprimento_onda_m(f_ghz)
-    return (g_tx_dbi + g_rx_dbi + 20 * np.log10(lam) + rcs_dbsm
-            - 30 * math.log10(4 * math.pi) - 40 * np.log10(dist_m))
+    return g_tx_dbi + g_rx_dbi + 20 * np.log10(lam) + rcs_dbsm - 30 * math.log10(4 * math.pi) - 40 * np.log10(dist_m)
 
 
 def campo_distante_m(d_ant_m, f_ghz):
     """Início do campo distante: o maior de 2D²/λ (Fraunhofer) e λ."""
     lam = comprimento_onda_m(f_ghz)
-    return np.maximum(2 * d_ant_m ** 2 / lam, lam)
+    return np.maximum(2 * d_ant_m**2 / lam, lam)
 
 
 def psum_db(*vals):

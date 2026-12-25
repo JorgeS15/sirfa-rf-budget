@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIRFA — RF chain</title>
+<meta name="description" content="Power budget, frequency response, AGC and noise of the RF chain of the SIRFA reader.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="stlite/stlite.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header class="site">
+  <strong>SIRFA</strong>
+  <nav>
+    <a href="https://jorges15.github.io/sirfa-hardware/" data-t="boards">Boards in 3D</a>
+    <a href="https://jorges15.github.io/sirfa-firmware/" data-t="simulator">Simulator</a>
+    <a href="https://jorges15.github.io/sirfa-rf-budget/" aria-current="page" data-t="budget">RF budget</a>
+  </nav>
+  <a class="repo" href="https://github.com/JorgeS15/sirfa-rf-budget">GitHub</a>
+  <button id="lang" lang="pt" aria-label="Mudar para português">PT</button>
+</header>
+<div id="stage">
+  <div id="app"></div>
+  <div id="status" role="status">
+    <p data-t="loading">Loading the tool…</p>
+    <p class="note" data-t="first">The calculations run in your browser, with Python. The first visit takes longer because it downloads Python and its libraries.</p>
+  </div>
+</div>
+<script type="module" src="page.js"></script>
+</body>
+</html>

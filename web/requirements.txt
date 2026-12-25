@@ -1,0 +1,4 @@
+# Bibliotecas que a página web instala no browser (o Streamlit, o numpy e o pandas vêm com o stlite).
+# Versões fixas, para a página publicada não mudar sozinha.
+plotly==7.3.0
+openpyxl==3.1.5
