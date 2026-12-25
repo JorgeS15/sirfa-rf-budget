@@ -112,7 +112,7 @@ with t1:
             "10·log₁₀(10^(P_tag/10) + 10^((P_t − Iso)/10)).",
         )
     )
-    st.markdown(T("**TX source (ADF4372)**", "**Fonte TX (ADF4372)**"))
+    st.markdown(T("**TX source (ADF4371)**", "**Fonte TX (ADF4371)**"))
     st.latex(
         T(
             r"P_{balun,in} = P_{level} + \left(C(f) - C(4\ \mathrm{GHz}) + 1\right) + 10\log_{10}2 \pm 1\ "
@@ -136,7 +136,7 @@ with t1:
             "one that passes puts the detector within ±tolerance of the target (typical) with a margin to P1dB ≥ "
             "the requested margin (worst case). “Priority” rule: LNA amplifying whenever possible, then least "
             "attenuation; “NF” rule: lowest NF, then least attenuation. The *window* is the set of targets for "
-            "which this holds for every Pin.\n- *TX*: for each frequency, ADF4372 level × attenuator state; an "
+            "which this holds for every Pin.\n- *TX*: for each frequency, ADF4371 level × attenuator state; an "
             "error ≤ 0.3 dB counts as on target; among those it prefers −1 dBm and the least attenuation. *Closed "
             "loop*: each case corrects until the TX detector reading reaches the target + typical coupling "
             "(calibration), so the output inherits the coupling error (20–22 dB); the accuracy of the AD8318 is not "
@@ -146,7 +146,7 @@ with t1:
             "amplificar/bypass), cumpre a que põe o detetor a ±tolerância do alvo (típico) com margem até ao P1dB ≥ "
             "margem pedida (pior caso). Regra «prioridade»: LNA a amplificar sempre que possível, depois menor "
             "atenuação; regra «nf»: menor NF, depois menor atenuação. A *janela* é o conjunto de alvos para os "
-            "quais isto acontece em todo o Pin.\n- *TX*: para cada frequência, nível do ADF4372 × estado do "
+            "quais isto acontece em todo o Pin.\n- *TX*: para cada frequência, nível do ADF4371 × estado do "
             "atenuador; erro ≤ 0,3 dB conta como no alvo; entre esses prefere −1 dBm e a menor atenuação. *Malha "
             "fechada*: cada caso corrige até a leitura do detetor TX chegar ao alvo + acoplamento típico "
             "(calibração), por isso a saída herda o erro do acoplamento (20–22 dB); a exatidão do AD8318 não está "
@@ -216,13 +216,15 @@ with t4:
 - **ADRF5019:** 0.8 dB (typical in table 1) used as the worst case.
 - **PDR06390:** typical 6 dB (as given); the second output (RX_OUT) is for monitoring and is not in the calculations.
 - **TX detector** at the coupled port of the coupler (FPC06076); there is no RX/TX switch nor leakage through that path.
-- **Isolated TX detector** (2nd AD8318, schematic v0.7) at the isolated port of the FPC06076. It receives two waves: the
+- **Isolated TX detector** (2nd AD8318) at the isolated port of the FPC06076. It receives two waves: the
   direct leakage from the input (S4P isolation, worst case 40 dB = min. coupling 20 dB + min. directivity 20 dB) and
   the wave reflected by the antenna (antenna return loss in the sidebar: **assumption**, 10 dB by default, because
   the antennas have not been chosen yet), which comes back
   through the ESD and reaches the isolated port with the reverse coupling. Typical = power sum; max. = in-phase sum;
   min. = power sum of the minima (does not include cancellation in phase opposition).
-- **ESD protection:** ESD106-B1-W0201 at both antennas, with the typical loss of Figure 9 of the datasheet (no maximum).
+- **ESD protection:** PGB1010402 at both antennas. The datasheet gives only the capacitance (0.04 pF typical), so the loss is
+  calculated from it and is about 0.01 dB at 8 GHz [assumption: the same capacitance up to 8 GHz].
+- **Series capacitors of the antennas** (100 pF, C122 in TX and C123 in RX): not modelled, no loss data in the project.
 - **PMA3-14LN+ bias** (900 nH inductors): not a separate block; the datasheet values were already measured with
   the L1/L2 inductors of the Fig. 1 circuit (Coilcraft 0402DF-901XJRU). Valid if the board uses the same inductor.
 - **Bias-tees and generic protections** with the loss written in the table (0 dB while the part is not chosen).
@@ -232,8 +234,8 @@ with t4:
   2nd harmonic only has guaranteed rejection for f ≥ 5.5 GHz, so the switching must be between 5.5 and 6 GHz;
   at 6 GHz, the 2nd harmonic in bypass falls above 12 GHz (≥ 30 dB). The RX noise bandwidth follows the path at each
   frequency.
-- **Diagram v34:** TX amplifier = PMA3-14LN+ (no bias-tees: VDD through RF-OUT); fixed LFCW-8000+ low-pass
-  (“LCFW-8000+” in the diagram) and switched filter LFCN-6000D+ | bypass in both chains.
+- **Schematic of the RF board:** TX amplifier = PMA3-14LN+ (no bias-tees: VDD through RF-OUT); fixed LFCW-8000+ low-pass
+  and switched filter LFCN-6000D+ | bypass in both chains.
 - **LFCN-6000D+ and LFCW-8000+:** typical from the datasheet tables at +25 °C, interpolated linearly in dB between
   the points [assumption]; datasheet maximum only in the passband (1.2 dB up to 6 GHz; 2.3 dB up to 8 GHz).
 - **Noise:** bandwidth B = 0.05–6 GHz in the “filters” path (PMA3-14LN+ up to the LFCN-6000D+ cut-off) and 9 GHz in bypass (LFCW-8000+) [assumption]; reference temperature T₀ = 290 K.
@@ -249,13 +251,15 @@ with t4:
 - **ADRF5019:** 0,8 dB (típico da tabela 1) usado como pior caso.
 - **PDR06390:** típico 6 dB (indicado); a segunda saída (RX_OUT) é monitorização e não entra nas contas.
 - **Detetor TX** na porta acoplada do acoplador (FPC06076); não há switch RX/TX nem fuga por esse caminho.
-- **Detetor TX isolado** (2.º AD8318, esquema v0.7) na porta isolada do FPC06076. Recebe duas ondas: a fuga
+- **Detetor TX isolado** (2.º AD8318) na porta isolada do FPC06076. Recebe duas ondas: a fuga
   direta da entrada (isolamento do S4P, pior caso 40 dB = acoplamento mín. 20 dB + diretividade mín. 20 dB) e
   a onda refletida pela antena (return loss da antena na barra lateral: **pressuposto**, 10 dB por omissão, porque
   as antenas ainda não estão escolhidas), que volta
   pela ESD e chega à porta isolada com o acoplamento inverso. Típico = soma de potências; máx. = soma em fase;
   mín. = soma de potências dos mínimos (não inclui o cancelamento em oposição de fase).
-- **Proteção ESD:** ESD106-B1-W0201 nas duas antenas, com a perda típica da Figure 9 do datasheet (sem máximo).
+- **Proteção ESD:** PGB1010402 nas duas antenas. O datasheet só dá a capacidade (0,04 pF típicos), por isso a perda é
+  calculada a partir dela e é cerca de 0,01 dB a 8 GHz [assunção: a mesma capacidade até 8 GHz].
+- **Condensadores em série das antenas** (100 pF, C122 no TX e C123 no RX): não modelados, sem dados de perda no projeto.
 - **Bias do PMA3-14LN+** (bobinas de 900 nH): não entra como bloco; os valores do datasheet já foram medidos com
   as bobinas L1/L2 do circuito da Fig. 1 (Coilcraft 0402DF-901XJRU). Vale se a placa usar a mesma bobina.
 - **Bias-tees e proteções genéricas** com a perda escrita na tabela (0 dB enquanto a peça não está escolhida).
@@ -265,8 +269,8 @@ with t4:
   2.ª harmónica só tem rejeição garantida para f ≥ 5,5 GHz, por isso a comutação tem de ficar entre 5,5 e 6 GHz;
   a 6 GHz, a 2.ª harmónica no bypass cai acima de 12 GHz (≥ 30 dB). A banda de ruído RX segue o caminho em cada
   frequência.
-- **Diagrama v34:** amplificador TX = PMA3-14LN+ (sem bias-tees: VDD pelo RF-OUT); passa-baixo LFCW-8000+ fixo
-  (no diagrama «LCFW-8000+») e filtro comutado LFCN-6000D+ | bypass nas duas cadeias.
+- **Esquema da placa RF:** amplificador TX = PMA3-14LN+ (sem bias-tees: VDD pelo RF-OUT); passa-baixo LFCW-8000+ fixo
+  e filtro comutado LFCN-6000D+ | bypass nas duas cadeias.
 - **LFCN-6000D+ e LFCW-8000+:** típico das tabelas dos datasheets a +25 °C, interpolado linearmente em dB entre
   os pontos [assunção]; máximo do datasheet só na banda passante (1,2 dB até 6 GHz; 2,3 dB até 8 GHz).
 - **Ruído:** banda B = 0,05–6 GHz no caminho «filtros» (PMA3-14LN+ até ao corte do LFCN-6000D+) e 9 GHz em bypass (LFCW-8000+) [assunção]; temperatura de referência T₀ = 290 K.

@@ -18,15 +18,15 @@ st.title(T("Frequency response of the TX chain", "Resposta em frequência da cad
 st.caption(
     T(
         f"Chain: **{etiqueta(g.tx_preset)}**. 4–8 GHz in 10 MHz steps, with the datasheet curves and "
-        "S-parameters. The ADF4372 level, the attenuation and the TX filter come from the sidebar (when the "
+        "S-parameters. The ADF4371 level, the attenuation and the TX filter come from the sidebar (when the "
         "AGC is off).",
         f"Cadeia: **{etiqueta(g.tx_preset)}**. 4–8 GHz em passos de 10 MHz, com as curvas dos datasheets e "
-        "parâmetros S. Nível do ADF4372, atenuação e filtro TX vêm da barra lateral (quando o AGC está "
+        "parâmetros S. Nível do ADF4371, atenuação e filtro TX vêm da barra lateral (quando o AGC está "
         "desligado).",
     )
 )
-if not tx or tx[0]["Bloco"] != "ADF4372":
-    st.warning(T("The TX chain must start with the ADF4372.", "A cadeia TX tem de começar no ADF4372."))
+if not tx or tx[0]["Bloco"] != "ADF4371":
+    st.warning(T("The TX chain must start with the ADF4371.", "A cadeia TX tem de começar no ADF4371."))
     st.stop()
 
 c = st.columns([1.3, 1.6, 1.3, 1.4, 1.2])
@@ -35,10 +35,10 @@ agc_on = c[0].toggle(
     value=False,
     key="rtx_agc",
     help=T(
-        "At each frequency it chooses the ADF4372 level and the TX attenuator code that leave "
+        "At each frequency it chooses the ADF4371 level and the TX attenuator code that leave "
         "the chain output (antenna) closest to the target. In practice the firmware measures "
         "the TX detector.",
-        "Em cada frequência escolhe o nível do ADF4372 e o código do atenuador TX que deixam "
+        "Em cada frequência escolhe o nível do ADF4371 e o código do atenuador TX que deixam "
         "a saída da cadeia (antena) mais perto do alvo. Na prática o firmware mede o detetor "
         "TX.",
     ),
@@ -323,10 +323,10 @@ gr.layout(fig, 720 if tem_det else 480)
 st.plotly_chart(fig, width="stretch")
 st.caption(
     T(
-        "Band: every component at its specification limit (ADF4372 ±1 dB, HMC425A accuracy, maximum losses, "
+        "Band: every component at its specification limit (ADF4371 ±1 dB, HMC425A accuracy, maximum losses, "
         "minimum gain, coupling 20–22 dB), all at the same time (arithmetic worst case). Typical: datasheet "
         "curves and S-parameters. The AD8318 range between f1 and f2 is interpolated [assumption].",
-        "Banda: cada componente no limite da especificação (ADF4372 ±1 dB, precisão do HMC425A, perdas "
+        "Banda: cada componente no limite da especificação (ADF4371 ±1 dB, precisão do HMC425A, perdas "
         "máximas, ganho mínimo, acoplamento 20–22 dB), todos ao mesmo tempo (pior caso aritmético). Típico: "
         "curvas dos datasheets e parâmetros S. A gama do AD8318 entre f1 e f2 é interpolada [assunção].",
     )
@@ -356,7 +356,7 @@ if not agc_on:
         idx = [int(np.argmin(np.abs(F - s))) for s in sel]
         linhas = [
             {
-                T("Block", "Bloco"): T("ADF4372 (source)", "ADF4372 (fonte)"),
+                T("Block", "Bloco"): T("ADF4371 (source)", "ADF4371 (fonte)"),
                 **{
                     T(f"{s:g} GHz: typ.−min. (dB)", f"{s:g} GHz: típ.−mín. (dB)"): r_.fonte["typ"][i]
                     - r_.fonte["min"][i]
@@ -388,11 +388,11 @@ if not agc_on:
         st.caption(
             T(
                 "The lower band adds up, over all blocks at the same time, the difference between the "
-                "typical and the datasheet limit (maximum loss, minimum gain, ADF4372 level −1 dB). It is "
+                "typical and the datasheet limit (maximum loss, minimum gain, ADF4371 level −1 dB). It is "
                 "the guaranteed worst case, not the value expected from a board: in practice the deviations "
                 "do not all add in the same direction.",
                 "A banda inferior soma, em todos os blocos ao mesmo tempo, a diferença entre o típico e o "
-                "limite do datasheet (perda máxima, ganho mínimo, nível −1 dB do ADF4372). É o pior caso "
+                "limite do datasheet (perda máxima, ganho mínimo, nível −1 dB do ADF4371). É o pior caso "
                 "garantido, não o valor esperado de uma placa: na prática os desvios não se somam todos no "
                 "mesmo sentido.",
             )
@@ -430,13 +430,13 @@ if agc_on:
                 mode="lines",
                 line=dict(color=cor, width=1, shape="hv"),
                 opacity=0.5,
-                name=T(f"{caminho(p)}: ADF4372 level", f"{caminho(p)}: nível ADF4372"),
+                name=T(f"{caminho(p)}: ADF4371 level", f"{caminho(p)}: nível ADF4371"),
             ),
             secondary_y=True,
         )
     fk.update_yaxes(title_text=T("Attenuation (dB)", "Atenuação (dB)"), range=[-1, 32.5], secondary_y=False)
     fk.update_yaxes(
-        title_text=T("ADF4372 level (dBm)", "Nível ADF4372 (dBm)"),
+        title_text=T("ADF4371 level (dBm)", "Nível ADF4371 (dBm)"),
         range=[-4.5, -0.5],
         tickvals=cp.ADF_NIVEIS,
         showgrid=False,
@@ -517,7 +517,7 @@ p0 = caminhos[0]
 r0 = estado.analisar(
     tx, F, cd.Estado(att=g.att_tx, caminho=p0, f_comut=g.f_comut, nivel_adf=g.nivel_adf, adf_suave=g.adf_suave)
 )
-nos = an.nos_por_linha(r0, tx, None, 1, "ADF4372")
+nos = an.nos_por_linha(r0, tx, None, 1, "ADF4371")
 if not agc_on:
     st.markdown(
         T(

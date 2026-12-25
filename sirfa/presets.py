@@ -18,7 +18,8 @@ FICHEIRO_ANTIGO = os.path.join(AQUI, "configs_rx.json")
 # Na Streamlit Community Cloud o repositório fica em /mount/src/<repo> e o disco é apagado a cada reinício
 # ou atualização: o presets.json gravado lá é temporário.
 NA_CLOUD = AQUI.replace("\\", "/").startswith("/mount/src") or bool(os.environ.get("SIRFA_CLOUD"))
-VERSAO = 5  # 5: ESD106-B1-W0201 nas duas antenas (os exemplos guardados com versões anteriores são substituídos)
+# 6: ADF4371 e PGB1010402, as peças da placa (os exemplos guardados com versões anteriores são substituídos)
+VERSAO = 6
 COLUNAS = ["Bloco", "Etiqueta", "G (dB)", "NF (dB)", "OP1dB (dBm)"]
 
 
@@ -26,25 +27,25 @@ def b(bloco: str, etiqueta: str = "", g=None, nf=None, op1=None) -> dict:
     return {"Bloco": bloco, "Etiqueta": etiqueta, "G (dB)": g, "NF (dB)": nf, "OP1dB (dBm)": op1}
 
 
-ESD = b("ESD106-B1-W0201", "ESD")  # decisão de 4/12/2026 (relatório v3, «protecao-esd»)
+ESD = b("PGB1010402", "ESD")
 PB8 = b("LFCW-8000+", "Filtro PB 8 GHz")
 FRX = b("Filtro comutado", "Filtro RX")
 
-# Diagrama de blocos v34 (03/12/2026): amplificador TX = PMA3-14LN+ (sem bias-tees: VDD pelo RF-OUT),
+# Esquema da placa RF: amplificador TX = PMA3-14LN+ (sem bias-tees: VDD pelo RF-OUT),
 # passa-baixo de 8 GHz fixo e filtro comutado LFCN-6000D+ | bypass, nas duas cadeias.
 # Acoplador: FPC06076 (versão SMT soldável; decisão do Jorge, 4/12/2026), com um AD8318 na porta acoplada e
-# outro na porta isolada (esquema v0.7).
+# outro na porta isolada.
 TX_PRINCIPAL = "TX principal"
 TX_PRESETS = {
     TX_PRINCIPAL: [
-        b("ADF4372", "ADF4372"),
+        b("ADF4371", "ADF4371"),
         b("NCR2-113+", "Balun"),
         b("HMC425A", "ATT TX"),
         b("PMA3-14LN+", "Amplificador TX"),
         PB8,
         b("Filtro comutado", "Filtro TX"),
         b("FPC06076", "Acoplador"),
-        b("ESD106-B1-W0201", "ESD TX"),
+        b("PGB1010402", "ESD TX"),
     ],
 }
 
@@ -138,9 +139,19 @@ def converter_antigo(linhas: list[dict], retirar_switch_detetor: bool = True) ->
     return out
 
 
+# Blocos que mudaram de nome: as cadeias guardadas com o nome anterior passam para o atual
+_RENOMEADOS = {"ADF4372": "ADF4371"}
+
+
+def renomear(linhas: list[dict]) -> list[dict]:
+    return [
+        dict(r, **{k: _RENOMEADOS.get(r.get(k), r.get(k)) for k in ("Bloco", "Etiqueta") if k in r}) for r in linhas
+    ]
+
+
 def limpar(linhas: list[dict], permitidos: list[str]) -> list[dict]:
     out = []
-    for r in linhas:
+    for r in renomear(linhas):
         bl = r.get("Bloco")
         if not bl or bl not in permitidos:
             continue
@@ -160,7 +171,7 @@ def _valido(linhas: list[dict], lado: str) -> bool:
     """Só blocos permitidos nesse lado (ex.: uma cadeia RX antiga com HMC8410 é posta de parte inteira,
     em vez de lhe tirar os amplificadores sem avisar)."""
     perm = cp.PECAS_TX if lado == "tx" else cp.PECAS_RX
-    return all(r.get("Bloco") in perm for r in linhas if r.get("Bloco"))
+    return all(r.get("Bloco") in perm for r in renomear(linhas) if r.get("Bloco"))
 
 
 def padrao() -> dict:

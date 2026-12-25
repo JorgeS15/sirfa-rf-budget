@@ -77,7 +77,7 @@ Também correm no GitHub a cada push.
 ## Estado atual
 
 - Todos os resultados são calculados. Ainda não há medições do leitor.
-- As cadeias por omissão seguem a versão 0.7 do esquema da placa RF, com o sintetizador ADF4372. O esquema atual usa o ADF4371, que é compatível pino a pino e tem o mesmo VCO.
+- As cadeias por omissão têm as peças do esquema da placa RF. Os condensadores de 100 pF em série com as antenas não estão modelados, porque o projeto não tem dados da sua perda.
 - As antenas ainda não foram escolhidas. O return loss da antena TX é um pressuposto ajustável, de 10 dB por omissão.
 
 ## Autor

@@ -141,7 +141,7 @@ def agc_rx_completo(rx: list[dict], g: Globais, gamas: list[tuple], manual: tupl
 
 
 def itens_visuais(res: cd.Resultado, linhas: list[dict]) -> list[dict]:
-    """Blocos como aparecem no diagrama v34: o filtro comutado mostra-se em três caixas (switch 1, filtro ou
+    """Blocos como aparecem no diagrama: o filtro comutado mostra-se em três caixas (switch 1, filtro ou
     bypass, switch 2), as restantes linhas numa caixa. Cada item: {"linha", "titulo", "sub", "idx" (andares),
     "fantasma" (caixa do caminho não usado / bypass, sem andar)}. A numeração das interfaces segue esta lista."""
     por_linha: dict[int, list[int]] = {}
@@ -191,17 +191,17 @@ def nos_por_linha(
     res: cd.Resultado, linhas: list[dict], p_in: dict | None, primeiro: int, nome_entrada: str
 ) -> list[dict]:
     """Níveis nas interfaces entre blocos, numeradas como no diagrama (o filtro comutado conta três caixas).
-    Devolve [{"n", "nome", "P": tri (nf,), "i": índice do nó em niveis()}]. Uma fonte (ADF4372) na 1.ª linha
+    Devolve [{"n", "nome", "P": tri (nf,), "i": índice do nó em niveis()}]. Uma fonte (ADF4371) na 1.ª linha
     dá o nível de entrada."""
     nv = res.niveis(p_in)
     out, n = [], primeiro
-    com_fonte = bool(linhas) and linhas[0]["Bloco"] == "ADF4372"
+    com_fonte = bool(linhas) and linhas[0]["Bloco"] == "ADF4371"
     if not com_fonte:
         out.append({"n": n, "nome": nome_entrada, "P": {k: nv[k][0] for k in nv}, "i": 0})
         n += 1
     no = 0
     for it in itens_visuais(res, linhas):
-        if linhas[it["linha"]]["Bloco"] == "ADF4372":
+        if linhas[it["linha"]]["Bloco"] == "ADF4371":
             no = 0
         elif it["idx"]:
             no = it["idx"][-1] + 1

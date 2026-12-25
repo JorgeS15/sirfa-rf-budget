@@ -3,6 +3,19 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.7.0] - 2026-12-25
+
+### Added
+- PGB1010402 na biblioteca, a proteção ESD da placa RF. O datasheet só dá a capacidade (0,04 pF), por isso a perda é
+  calculada a partir dela: cerca de 0,01 dB a 8 GHz.
+
+### Changed
+- O sintetizador das cadeias é o ADF4371, a peça da placa. A Fig. 13 do datasheet é igual à do ADF4372, por isso os
+  níveis não mudam. As cadeias guardadas com o nome anterior passam para o novo.
+- As cadeias de exemplo têm o PGB1010402 nas duas antenas, em vez do ESD106-B1-W0201. A potência nas antenas e o ganho
+  do RX sobem 0,1 a 0,2 dB, e o AGC passa a resolver toda a banda com Pin de −60 dBm em valores típicos.
+- Atenuação TX por omissão de 6,5 dB, a menor atenuação fixa que o firmware aceita, em vez de 0 dB.
+
 ## [1.6.1] - 2026-12-25
 
 ### Fixed

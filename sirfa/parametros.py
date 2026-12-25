@@ -20,7 +20,7 @@ class Globais:
     f2: float = 8.0
     # TX — ponto de operação
     nivel_adf: float = -1.0
-    att_tx: float = 0.0
+    att_tx: float = 6.5
     caminho_tx: str = "auto"
     adf_suave: bool = True
     rl_ant_tx: float = 10.0  # return loss da antena TX (porta isolada do acoplador)
@@ -72,7 +72,7 @@ META = {
         ("Upper end of the sweep band.", "Extremo superior da banda do varrimento."),
     ),
     "nivel_adf": (
-        ("ADF4372 level per output", "Nível ADF4372 por saída"),
+        ("ADF4371 level per output", "Nível ADF4371 por saída"),
         "dBm",
         (
             "Project decision: −4 / −1 dBm without shunt inductor.",
@@ -82,7 +82,12 @@ META = {
     "att_tx": (
         ("TX attenuation", "Atenuação TX"),
         "dB",
-        ("HMC425A, 0–31.5 dB in 0.5 dB steps.", "HMC425A, 0–31,5 dB em passos de 0,5 dB."),
+        (
+            "HMC425A, 0–31.5 dB in 0.5 dB steps. Default: 6.5 dB, the smallest fixed attenuation the firmware "
+            "accepts, which keeps the amplifier below its P1dB at 8 GHz (19.8 dBm) with every part at its maximum.",
+            "HMC425A, 0–31,5 dB em passos de 0,5 dB. Por omissão: 6,5 dB, a menor atenuação fixa que o firmware "
+            "aceita, que mantém o amplificador abaixo do P1dB a 8 GHz (19,8 dBm) com todas as peças no máximo.",
+        ),
     ),
     "caminho_tx": (
         ("TX filter path", "Caminho do filtro TX"),
@@ -131,7 +136,7 @@ META = {
         ),
     ),
     "adf_suave": (
-        ("Smoothed ADF4372", "ADF4372 suavizado"),
+        ("Smoothed ADF4371", "ADF4371 suavizado"),
         "",
         (
             "Fig. 13 smoothed over 250 MHz (the ripple of ~±0.7 dB may come from the measurement).",
@@ -236,10 +241,10 @@ META = {
         ("RX noise bandwidth — start", "Banda de ruído RX — início"),
         "GHz",
         (
-            "Diagram v34: only low-pass filters (no high-pass) → the band "
+            "Only low-pass filters (no high-pass) → the band "
             "starts at the lower limit of the PMA3-14LN+ (0.05 GHz) "
             "[assumption].",
-            "Diagrama v34: só passa-baixos (sem passa-alto) → a banda "
+            "Só passa-baixos (sem passa-alto) → a banda "
             "começa no limite inferior do PMA3-14LN+ (0,05 GHz) "
             "[assunção].",
         ),
@@ -248,12 +253,12 @@ META = {
         ("RX noise bandwidth — end", "Banda de ruído RX — fim"),
         "GHz",
         (
-            "“filters” path: LFCN-6000D+, 6 GHz low-pass (diagram v34) "
+            "“filters” path: LFCN-6000D+, 6 GHz low-pass "
             "[assumption: noise bandwidth up to the cut-off]. In the “auto” "
             "path it applies below the switching frequency; above it the "
             "bypass bandwidth is used.",
-            "Caminho «filtros»: LFCN-6000D+, passa-baixo de 6 GHz (diagrama "
-            "v34) [assunção: banda de ruído até ao corte]. No caminho «auto» "
+            "Caminho «filtros»: LFCN-6000D+, passa-baixo de 6 GHz "
+            "[assunção: banda de ruído até ao corte]. No caminho «auto» "
             "vale abaixo da frequência de comutação; acima usa-se a banda em "
             "bypass.",
         ),

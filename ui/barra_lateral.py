@@ -74,7 +74,7 @@ def render() -> Globais:
 
     with sb.expander(T("TX — operating point", "TX — ponto de operação"), expanded=True):
         nivel = st.radio(
-            T("ADF4372 level (per output)", "Nível ADF4372 (por saída)"),
+            T("ADF4371 level (per output)", "Nível ADF4371 (por saída)"),
             cp.ADF_NIVEIS,
             index=cp.ADF_NIVEIS.index(D.nivel_adf),
             format_func=lambda v: f"{v:+g} dBm",
@@ -98,7 +98,7 @@ def render() -> Globais:
             help=_h("caminho_tx"),
         )
         suave = st.checkbox(
-            T("Smoothed ADF4372 (250 MHz)", "ADF4372 suavizado (250 MHz)"),
+            T("Smoothed ADF4371 (250 MHz)", "ADF4371 suavizado (250 MHz)"),
             value=D.adf_suave,
             key="g_adf_suave",
             help=_h("adf_suave"),

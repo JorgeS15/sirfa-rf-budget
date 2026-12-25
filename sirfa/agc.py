@@ -3,7 +3,7 @@ Controlo automático de ganho (AGC).
 
 RX: para cada potência na antena, escolhe o estado dos atenuadores (um só controlo, igual em todos)
     e, se houver, se o LNA com bypass amplifica ou fica em bypass. Objetivo: detetor no alvo.
-TX: em cada frequência, escolhe o nível do ADF4372 e o estado do atenuador TX que deixam a saída da
+TX: em cada frequência, escolhe o nível do ADF4371 e o estado do atenuador TX que deixam a saída da
     cadeia (antena) no alvo. O detetor TX lê a porta acoplada.
 """
 
@@ -226,7 +226,7 @@ def diagnostico(cands, pins, det_min, det_max, margem_min=0.0) -> dict:
 # ---------------------------------------------------------------------------
 def grelha_tx(linhas: list[dict], f, caminho: str, adf_suave: bool, f_comut: float = 6.0) -> dict:
     """Saída da cadeia, saída do 1.º amplificador e detetor TX para todas as combinações
-    (nível ADF4372 × estado do atenuador). Arrays (n_comb, n_f) por caso típ./mín./máx."""
+    (nível ADF4371 × estado do atenuador). Arrays (n_comb, n_f) por caso típ./mín./máx."""
     f = np.asarray(f, float)
     combos, out, amp, det, op1 = (
         [],
@@ -256,7 +256,7 @@ def grelha_tx(linhas: list[dict], f, caminho: str, adf_suave: bool, f_comut: flo
 
 
 def agc_tx(grelha: dict, alvo: float, modo: str = "fechada", limite_amp: float | None = None) -> dict:
-    """Escolhe, por frequência, o nível do ADF4372 e o estado do atenuador TX.
+    """Escolhe, por frequência, o nível do ADF4371 e o estado do atenuador TX.
 
     modo «fechada»: o firmware mede o detetor TX (porta acoplada) e corrige até a leitura chegar ao alvo
                     convertido com o acoplamento TÍPICO (calibração). Cada caso (típ./mín./máx.) escolhe com a

@@ -42,7 +42,7 @@ class Estado:
     caminho: str = "filtros"  # "filtros", "bypass" ou "auto" (filtros até f_comut, bypass acima)
     f_comut: float = 6.0  # GHz — só no caminho «auto»
     lna_bypass: bool = False  # grupos «… com bypass» em bypass
-    nivel_adf: float = -1.0  # dBm por saída (só cadeias com ADF4372)
+    nivel_adf: float = -1.0  # dBm por saída (só cadeias com ADF4371)
     adf_suave: bool = True
     erro_att_tipico: bool = True  # típico do HMC425A com o erro digitalizado (TX); False = nominal (RX/AGC)
 
@@ -112,7 +112,7 @@ def expandir(linhas: list[dict], est: Estado) -> list[dict]:
 class Resultado:
     f: np.ndarray
     andares: list  # list[cp.Andar]
-    fonte: dict | None  # nível à saída da fonte (cadeias com ADF4372): tri
+    fonte: dict | None  # nível à saída da fonte (cadeias com ADF4371): tri
     cum: dict  # ganho acumulado até à saída de cada andar: tri, (n, nf)
     nf_cum: dict  # NF acumulada: typ/melhor/pior, (n, nf)
     ip1: dict  # P1dB de entrada da cascata: typ/melhor/pior, (nf,)
@@ -136,7 +136,7 @@ class Resultado:
 
     def niveis(self, p_in: dict | None = None) -> dict:
         """Nível em cada nó (entrada + saída de cada andar): tri de arrays (n+1, nf).
-        p_in: tri de arrays/escalares; por omissão a fonte (ADF4372)."""
+        p_in: tri de arrays/escalares; por omissão a fonte (ADF4371)."""
         p = p_in if p_in is not None else self.fonte
         if p is None:
             raise ValueError(T("Chain without a source: give p_in", "Cadeia sem fonte: indicar p_in"))
@@ -213,8 +213,8 @@ def analisar(linhas: list[dict], f, est: Estado | None = None) -> Resultado:
     linha = []
     for r in expandir(linhas, est):
         b = r["Bloco"]
-        if b == "ADF4372":
-            fonte = cp.adf4372(f, est.nivel_adf, est.adf_suave)
+        if b == "ADF4371":
+            fonte = cp.adf4371(f, est.nivel_adf, est.adf_suave)
             continue
         linha.append(r["Linha"])
         kw = dict(
