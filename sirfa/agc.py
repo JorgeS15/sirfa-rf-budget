@@ -12,6 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 from sirfa import cadeia as cd, componentes as cp
+from sirfa.idioma import T
 
 INF = float("inf")
 
@@ -29,18 +30,37 @@ def candidatos_rx(linhas: list[dict], f: float, caminho: str, b_ghz: float, f_co
     out = []
     for byp in lna:
         for a in atts:
-            r = cd.analisar(linhas, [f], cd.Estado(att=a, caminho=caminho, f_comut=f_comut, lna_bypass=byp, erro_att_tipico=False))
+            r = cd.analisar(
+                linhas, [f], cd.Estado(att=a, caminho=caminho, f_comut=f_comut, lna_bypass=byp, erro_att_tipico=False)
+            )
             m = r.marg0[:, 0] if r.n else np.array([INF])
             i = int(np.argmin(m))
-            out.append({"att": a, "att_total": a * n_att, "lna_bypass": byp,
-                        "g": {k: float(v[0]) for k, v in r.g_tot.items()},
-                        "nf": {k: float(v[0]) for k, v in r.nf_tot.items()}, "ktb": ktb,
-                        "marg0": float(m[i]), "critico": r.andares[i].nome if r.n else "—"})
+            out.append(
+                {
+                    "att": a,
+                    "att_total": a * n_att,
+                    "lna_bypass": byp,
+                    "g": {k: float(v[0]) for k, v in r.g_tot.items()},
+                    "nf": {k: float(v[0]) for k, v in r.nf_tot.items()},
+                    "ktb": ktb,
+                    "marg0": float(m[i]),
+                    "critico": r.andares[i].nome if r.n else "—",
+                }
+            )
     return out
 
 
-def agc_rx(cands: list[dict], pins, alvo: float, det_min: float, det_max: float, tol: float = 0.5,
-           manual: tuple | None = None, regra: str = "prioridade", margem_min: float = 0.0) -> list[dict]:
+def agc_rx(
+    cands: list[dict],
+    pins,
+    alvo: float,
+    det_min: float,
+    det_max: float,
+    tol: float = 0.5,
+    manual: tuple | None = None,
+    regra: str = "prioridade",
+    margem_min: float = 0.0,
+) -> list[dict]:
     """Para cada Pin, a combinação escolhida.
 
     «Cumpre» = detetor a ±tol do alvo (típico) e margem até ao P1dB (pior caso) ≥ margem_min. Entre as que
@@ -48,8 +68,11 @@ def agc_rx(cands: list[dict], pins, alvo: float, det_min: float, det_max: float,
     regra «nf» → menor NF típica, depois menor atenuação. Se nenhuma cumprir, a que viola menos."""
     res = []
     for pin in pins:
-        pool = cands if manual is None else ([c for c in cands if c["att"] == manual[0]
-                                              and c["lna_bypass"] == manual[1]] or cands[:1])
+        pool = (
+            cands
+            if manual is None
+            else ([c for c in cands if c["att"] == manual[0] and c["lna_bypass"] == manual[1]] or cands[:1])
+        )
         best, bk = None, None
         for c in pool:
             det = pin + c["g"]["typ"]
@@ -57,8 +80,11 @@ def agc_rx(cands: list[dict], pins, alvo: float, det_min: float, det_max: float,
             comp = (c["marg0"] - pin) < margem_min
             fora = det > det_max or det < det_min
             ok = (not comp) and err <= tol + 1e-9
-            pref = (int(c["lna_bypass"]), c["att_total"]) if regra == "prioridade" \
+            pref = (
+                (int(c["lna_bypass"]), c["att_total"])
+                if regra == "prioridade"
                 else (round(c["nf"]["typ"], 2), c["att_total"])
+            )
             k = (0 if ok else 1, int(comp), int(fora), 0.0 if ok else round(err, 3)) + pref
             if bk is None or k < bk:
                 best, bk = c, k
@@ -66,23 +92,39 @@ def agc_rx(cands: list[dict], pins, alvo: float, det_min: float, det_max: float,
         det = {k: pin + c["g"][k] for k in ("typ", "min", "max")}
         marg = c["marg0"] - pin
         if marg < 0:
-            est = "compressão (pior caso)"
+            est = T("compression (worst case)", "compressão (pior caso)")
         elif marg < margem_min:
-            est = "margem até ao P1dB abaixo do pedido"
+            est = T("margin to P1dB below the requested value", "margem até ao P1dB abaixo do pedido")
         elif det["typ"] > det_max:
-            est = "acima da gama do detetor"
+            est = T("above the detector range", "acima da gama do detetor")
         elif det["typ"] < det_min:
-            est = "abaixo da gama do detetor"
+            est = T("below the detector range", "abaixo da gama do detetor")
         elif abs(det["typ"] - alvo) > tol + 1e-9:
-            est = "OK — fora do alvo, no limite de ganho/atenuação"
+            est = T(
+                "OK — off target, at the gain/attenuation limit", "OK — fora do alvo, no limite de ganho/atenuação"
+            )
         else:
             est = "OK"
-        res.append({"pin": pin, "att": c["att"], "att_total": c["att_total"], "lna_bypass": c["lna_bypass"],
-                    "codigo": int(round(c["att"] / 0.5)), "det": det, "erro": det["typ"] - alvo, "nf": c["nf"],
-                    "snr": {"typ": pin - c["ktb"] - c["nf"]["typ"], "pior": pin - c["ktb"] - c["nf"]["pior"]},
-                    "ruido": {"typ": c["ktb"] + c["nf"]["typ"] + c["g"]["typ"],
-                              "pior": c["ktb"] + c["nf"]["pior"] + c["g"]["min"]},
-                    "margem": marg, "critico": c["critico"], "estado": est})
+        res.append(
+            {
+                "pin": pin,
+                "att": c["att"],
+                "att_total": c["att_total"],
+                "lna_bypass": c["lna_bypass"],
+                "codigo": int(round(c["att"] / 0.5)),
+                "det": det,
+                "erro": det["typ"] - alvo,
+                "nf": c["nf"],
+                "snr": {"typ": pin - c["ktb"] - c["nf"]["typ"], "pior": pin - c["ktb"] - c["nf"]["pior"]},
+                "ruido": {
+                    "typ": c["ktb"] + c["nf"]["typ"] + c["g"]["typ"],
+                    "pior": c["ktb"] + c["nf"]["pior"] + c["g"]["min"],
+                },
+                "margem": marg,
+                "critico": c["critico"],
+                "estado": est,
+            }
+        )
     return res
 
 
@@ -98,7 +140,7 @@ def janela_alvo(cands, pins, det_min, det_max, tol=0.5, margem_min=0.0, passo=0.
         if not sel.any():
             return []
         d = pin + g[sel]
-        d = d[(d >= det_min - 1e-9) & (d <= det_max + 1e-9)]      # a leitura tem de estar na gama do AD8318
+        d = d[(d >= det_min - 1e-9) & (d <= det_max + 1e-9)]  # a leitura tem de estar na gama do AD8318
         ok &= (np.abs(d[:, None] - t[None, :]) <= tol + 1e-9).any(axis=0)
         if not ok.any():
             return []
@@ -186,12 +228,19 @@ def grelha_tx(linhas: list[dict], f, caminho: str, adf_suave: bool, f_comut: flo
     """Saída da cadeia, saída do 1.º amplificador e detetor TX para todas as combinações
     (nível ADF4372 × estado do atenuador). Arrays (n_comb, n_f) por caso típ./mín./máx."""
     f = np.asarray(f, float)
-    combos, out, amp, det, op1 = [], {k: [] for k in ("typ", "min", "max")}, {k: [] for k in ("typ", "min", "max")}, \
-        {k: [] for k in ("typ", "min", "max")}, None
+    combos, out, amp, det, op1 = (
+        [],
+        {k: [] for k in ("typ", "min", "max")},
+        {k: [] for k in ("typ", "min", "max")},
+        {k: [] for k in ("typ", "min", "max")},
+        None,
+    )
     atts = cp.ATT_ESTADOS if cd.tem(linhas, "HMC425A") else [0.0]
     for lv in cp.ADF_NIVEIS:
         for a in atts:
-            r = cd.analisar(linhas, f, cd.Estado(att=a, caminho=caminho, f_comut=f_comut, nivel_adf=lv, adf_suave=adf_suave))
+            r = cd.analisar(
+                linhas, f, cd.Estado(att=a, caminho=caminho, f_comut=f_comut, nivel_adf=lv, adf_suave=adf_suave)
+            )
             nv = r.niveis()
             ia = next((i for i, x in enumerate(r.andares) if x.tipo == "amp"), None)
             lat = r.laterais()
@@ -202,7 +251,7 @@ def grelha_tx(linhas: list[dict], f, caminho: str, adf_suave: bool, f_comut: flo
             if op1 is None and ia is not None:
                 op1 = r.andares[ia].OP1
             combos.append((lv, a))
-    arr = lambda d: {k: np.array(v) for k, v in d.items()}   # noqa: E731
+    arr = lambda d: {k: np.array(v) for k, v in d.items()}  # noqa: E731
     return {"combos": combos, "out": arr(out), "amp": arr(amp), "det": arr(det), "op1": op1, "f": f}
 
 
@@ -221,7 +270,7 @@ def agc_tx(grelha: dict, alvo: float, modo: str = "fechada", limite_amp: float |
     nf_ = grelha["f"].size
     det_t, out_t = grelha["det"]["typ"], grelha["out"]["typ"]
     com_det = not np.isnan(det_t).any()
-    cal = (det_t[0] - out_t[0]) if com_det else np.zeros(nf_)     # leitura do detetor − saída, no típico
+    cal = (det_t[0] - out_t[0]) if com_det else np.zeros(nf_)  # leitura do detetor − saída, no típico
     res = {}
     for k in ("typ", "min", "max"):
         ks = "typ" if modo == "tabela" else k
@@ -242,7 +291,13 @@ def agc_tx(grelha: dict, alvo: float, modo: str = "fechada", limite_amp: float |
             order = [i for i in order if ok[i]]
             idx[j] = order[0]
         cols = np.arange(nf_)
-        res[k] = {"nivel": lv[idx], "att": at[idx], "codigo": (at[idx] / 0.5).astype(int),
-                  "out": grelha["out"][k][idx, cols], "amp": grelha["amp"][k][idx, cols],
-                  "det": grelha["det"][k][idx, cols], "erro": grelha["out"][k][idx, cols] - alvo}
+        res[k] = {
+            "nivel": lv[idx],
+            "att": at[idx],
+            "codigo": (at[idx] / 0.5).astype(int),
+            "out": grelha["out"][k][idx, cols],
+            "amp": grelha["amp"][k][idx, cols],
+            "det": grelha["det"][k][idx, cols],
+            "erro": grelha["out"][k][idx, cols] - alvo,
+        }
     return res

@@ -23,10 +23,11 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from sirfa import componentes as cp
+from sirfa.idioma import T, etiqueta
 
-K_BOLTZMANN = 1.380649e-23          # J/K (SI 2019)
-T0 = 290.0                          # K
-KT0_DBM_HZ = 10 * math.log10(K_BOLTZMANN * T0 * 1e3)   # ≈ −173,98 dBm/Hz
+K_BOLTZMANN = 1.380649e-23  # J/K (SI 2019)
+T0 = 290.0  # K
+KT0_DBM_HZ = 10 * math.log10(K_BOLTZMANN * T0 * 1e3)  # ≈ −173,98 dBm/Hz
 INF = float("inf")
 
 NF_SETS = {"typ": ("typ", "typ"), "melhor": ("max", "min"), "pior": ("min", "max")}
@@ -36,13 +37,14 @@ IP_SETS = {"typ": ("typ", "typ"), "melhor": ("min", "max"), "pior": ("max", "min
 @dataclass
 class Estado:
     """Estado dos elementos comutáveis de uma cadeia."""
-    att: float = 0.0               # estado de TODOS os HMC425A da cadeia (um só controlo)
-    caminho: str = "filtros"       # "filtros", "bypass" ou "auto" (filtros até f_comut, bypass acima)
-    f_comut: float = 6.0           # GHz — só no caminho «auto»
-    lna_bypass: bool = False       # grupos «… com bypass» em bypass
-    nivel_adf: float = -1.0        # dBm por saída (só cadeias com ADF4372)
+
+    att: float = 0.0  # estado de TODOS os HMC425A da cadeia (um só controlo)
+    caminho: str = "filtros"  # "filtros", "bypass" ou "auto" (filtros até f_comut, bypass acima)
+    f_comut: float = 6.0  # GHz — só no caminho «auto»
+    lna_bypass: bool = False  # grupos «… com bypass» em bypass
+    nivel_adf: float = -1.0  # dBm por saída (só cadeias com ADF4372)
     adf_suave: bool = True
-    erro_att_tipico: bool = True   # típico do HMC425A com o erro digitalizado (TX); False = nominal (RX/AGC)
+    erro_att_tipico: bool = True  # típico do HMC425A com o erro digitalizado (TX); False = nominal (RX/AGC)
 
 
 def _num(v):
@@ -59,32 +61,48 @@ def expandir(linhas: list[dict], est: Estado) -> list[dict]:
     """Substitui os grupos pelos andares do caminho escolhido. Cada linha ganha «Grupo» (nome do grupo)."""
     out = []
     for li, r in enumerate(linhas):
-        b, et = r["Bloco"], (r.get("Etiqueta") or "").strip()
+        b, et = r["Bloco"], etiqueta(r.get("Etiqueta")).strip()
         n0 = len(out)
         if b == "Filtro comutado":
-            nm = et or "Filtro"
+            nm = et or T("Filter", "Filtro")
             if est.caminho == "bypass":
-                out += [{"Bloco": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 1", "Grupo": nm},
-                        {"Bloco": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 2", "Grupo": nm}]
+                out += [
+                    {"Bloco": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 1", "Grupo": nm},
+                    {"Bloco": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 2", "Grupo": nm},
+                ]
             elif est.caminho == "auto":
                 # três andares em todas as frequências; acima de f_comut cada um troca pelo «Alt» (bypass)
-                out += [{"Bloco": "ADRF5019 RF1", "Alt": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 1", "Grupo": nm},
-                        {"Bloco": "LFCN-6000D+", "Alt": "Caminho direto", "Etiqueta": "LFCN | bypass (auto)",
-                         "Grupo": nm},
-                        {"Bloco": "ADRF5019 RF1", "Alt": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 2", "Grupo": nm}]
+                out += [
+                    {"Bloco": "ADRF5019 RF1", "Alt": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 1", "Grupo": nm},
+                    {
+                        "Bloco": "LFCN-6000D+",
+                        "Alt": "Caminho direto",
+                        "Etiqueta": "LFCN | bypass (auto)",
+                        "Grupo": nm,
+                    },
+                    {"Bloco": "ADRF5019 RF1", "Alt": "ADRF5019 RF2", "Etiqueta": f"SW {nm} 2", "Grupo": nm},
+                ]
             else:
-                out += [{"Bloco": "ADRF5019 RF1", "Etiqueta": f"SW {nm} 1", "Grupo": nm},
-                        {"Bloco": "LFCN-6000D+", "Etiqueta": "LFCN-6000D+", "Grupo": nm},
-                        {"Bloco": "ADRF5019 RF1", "Etiqueta": f"SW {nm} 2", "Grupo": nm}]
+                out += [
+                    {"Bloco": "ADRF5019 RF1", "Etiqueta": f"SW {nm} 1", "Grupo": nm},
+                    {"Bloco": "LFCN-6000D+", "Etiqueta": "LFCN-6000D+", "Grupo": nm},
+                    {"Bloco": "ADRF5019 RF1", "Etiqueta": f"SW {nm} 2", "Grupo": nm},
+                ]
         elif b in cp.GRUPOS_LNA:
             nm = et or "LNA"
             sw = "ADRF5019 RF2" if est.lna_bypass else "ADRF5019 RF1"
-            mid = ({"Bloco": "Caminho direto", "Etiqueta": f"{nm} (bypass)", "Grupo": nm} if est.lna_bypass
-                   else {"Bloco": cp.GRUPOS_LNA[b], "Etiqueta": nm, "Grupo": nm})
-            out += [{"Bloco": sw, "Etiqueta": f"SW {nm} ent.", "Grupo": nm}, mid,
-                    {"Bloco": sw, "Etiqueta": f"SW {nm} saí.", "Grupo": nm}]
+            mid = (
+                {"Bloco": "Caminho direto", "Etiqueta": f"{nm} (bypass)", "Grupo": nm}
+                if est.lna_bypass
+                else {"Bloco": cp.GRUPOS_LNA[b], "Etiqueta": nm, "Grupo": nm}
+            )
+            out += [
+                {"Bloco": sw, "Etiqueta": T(f"SW {nm} in", f"SW {nm} ent."), "Grupo": nm},
+                mid,
+                {"Bloco": sw, "Etiqueta": T(f"SW {nm} out", f"SW {nm} saí."), "Grupo": nm},
+            ]
         else:
-            out.append(dict(r, Grupo=""))
+            out.append(dict(r, Etiqueta=et, Grupo=""))
         for x in out[n0:]:
             x["Linha"] = li
     return out
@@ -93,16 +111,16 @@ def expandir(linhas: list[dict], est: Estado) -> list[dict]:
 @dataclass
 class Resultado:
     f: np.ndarray
-    andares: list                  # list[cp.Andar]
-    fonte: dict | None             # nível à saída da fonte (cadeias com ADF4372): tri
-    cum: dict                      # ganho acumulado até à saída de cada andar: tri, (n, nf)
-    nf_cum: dict                   # NF acumulada: typ/melhor/pior, (n, nf)
-    ip1: dict                      # P1dB de entrada da cascata: typ/melhor/pior, (nf,)
-    marg0: np.ndarray              # margem até ao P1dB de cada andar com 0 dBm à entrada (pior caso), (n, nf)
-    marg0_typ: np.ndarray          # idem, típico
-    mismatch: tuple                # (+, −) dB, (nf,)
+    andares: list  # list[cp.Andar]
+    fonte: dict | None  # nível à saída da fonte (cadeias com ADF4372): tri
+    cum: dict  # ganho acumulado até à saída de cada andar: tri, (n, nf)
+    nf_cum: dict  # NF acumulada: typ/melhor/pior, (n, nf)
+    ip1: dict  # P1dB de entrada da cascata: typ/melhor/pior, (nf,)
+    marg0: np.ndarray  # margem até ao P1dB de cada andar com 0 dBm à entrada (pior caso), (n, nf)
+    marg0_typ: np.ndarray  # idem, típico
+    mismatch: tuple  # (+, −) dB, (nf,)
     avisos: list = field(default_factory=list)
-    linha: list = field(default_factory=list)   # índice da linha da tabela de cada andar
+    linha: list = field(default_factory=list)  # índice da linha da tabela de cada andar
 
     @property
     def n(self) -> int:
@@ -121,7 +139,7 @@ class Resultado:
         p_in: tri de arrays/escalares; por omissão a fonte (ADF4372)."""
         p = p_in if p_in is not None else self.fonte
         if p is None:
-            raise ValueError("Cadeia sem fonte: indicar p_in")
+            raise ValueError(T("Chain without a source: give p_in", "Cadeia sem fonte: indicar p_in"))
         out = {}
         for k in ("typ", "min", "max"):
             p0 = np.broadcast_to(np.asarray(p[k], float), self.f.shape)
@@ -148,15 +166,26 @@ class Resultado:
         for i, a in enumerate(self.andares):
             if not a.isolada:
                 continue
-            depois = {k: self.cum[k][-1] - self.cum[k][i] for k in ("typ", "min", "max")}   # ≤ 0
+            depois = {k: self.cum[k][-1] - self.cum[k][i] for k in ("typ", "min", "max")}  # ≤ 0
             fwd = {k: nv[k][i] + a.isolada["fwd"][k] for k in ("typ", "min", "max")}
             ref = {k: nv[k][-1] - rl_ant + depois[k] + a.isolada["ref"][k] for k in ("typ", "min", "max")}
-            w = lambda x: 10 ** (np.asarray(x) / 10)   # noqa: E731
-            tot = {"typ": 10 * np.log10(w(fwd["typ"]) + w(ref["typ"])),
-                   "min": 10 * np.log10(w(fwd["min"]) + w(ref["min"])),
-                   "max": 20 * np.log10(np.sqrt(w(fwd["max"])) + np.sqrt(w(ref["max"])))}
-            out.append({"nome": a.isolada["nome"], "andar": a.nome, "i": i, "P": tot, "fuga": fwd, "refletida": ref,
-                        "rl_ant": rl_ant})
+            w = lambda x: 10 ** (np.asarray(x) / 10)  # noqa: E731
+            tot = {
+                "typ": 10 * np.log10(w(fwd["typ"]) + w(ref["typ"])),
+                "min": 10 * np.log10(w(fwd["min"]) + w(ref["min"])),
+                "max": 20 * np.log10(np.sqrt(w(fwd["max"])) + np.sqrt(w(ref["max"]))),
+            }
+            out.append(
+                {
+                    "nome": a.isolada["nome"],
+                    "andar": a.nome,
+                    "i": i,
+                    "P": tot,
+                    "fuga": fwd,
+                    "refletida": ref,
+                    "rl_ant": rl_ant,
+                }
+            )
         return out
 
     def laterais(self, p_in: dict | None = None) -> list[dict]:
@@ -165,8 +194,14 @@ class Resultado:
         out = []
         for i, a in enumerate(self.andares):
             if a.lateral:
-                out.append({"nome": a.lateral["nome"], "andar": a.nome, "i": i,
-                             "P": {k: nv[k][i] + a.lateral["G"][k] for k in ("typ", "min", "max")}})
+                out.append(
+                    {
+                        "nome": a.lateral["nome"],
+                        "andar": a.nome,
+                        "i": i,
+                        "P": {k: nv[k][i] + a.lateral["G"][k] for k in ("typ", "min", "max")},
+                    }
+                )
         return out
 
 
@@ -182,11 +217,22 @@ def analisar(linhas: list[dict], f, est: Estado | None = None) -> Resultado:
             fonte = cp.adf4372(f, est.nivel_adf, est.adf_suave)
             continue
         linha.append(r["Linha"])
-        kw = dict(att=est.att, erro_tip=est.erro_att_tipico, g_tabela=_num(r.get("G (dB)")),
-                  nf_tabela=_num(r.get("NF (dB)")), op1_tabela=_num(r.get("OP1dB (dBm)")))
+        kw = dict(
+            att=est.att,
+            erro_tip=est.erro_att_tipico,
+            g_tabela=_num(r.get("G (dB)")),
+            nf_tabela=_num(r.get("NF (dB)")),
+            op1_tabela=_num(r.get("OP1dB (dBm)")),
+        )
         if r.get("Alt"):
-            ands.append(_mesclar(cp.avaliar(b, f, r.get("Etiqueta") or "", **kw),
-                                 cp.avaliar(r["Alt"], f, r.get("Etiqueta") or "", **kw), f <= est.f_comut + 1e-9, f))
+            ands.append(
+                _mesclar(
+                    cp.avaliar(b, f, r.get("Etiqueta") or "", **kw),
+                    cp.avaliar(r["Alt"], f, r.get("Etiqueta") or "", **kw),
+                    f <= est.f_comut + 1e-9,
+                    f,
+                )
+            )
         else:
             ands.append(cp.avaliar(b, f, r.get("Etiqueta") or "", **kw))
     n, nf_ = len(ands), len(f)
@@ -245,22 +291,35 @@ def analisar(linhas: list[dict], f, est: Estado | None = None) -> Resultado:
 
 def _mesclar(a: cp.Andar, b: cp.Andar, usa_a: np.ndarray, f: np.ndarray) -> cp.Andar:
     """Andar do caminho «auto»: valores de «a» (filtros) onde usa_a, de «b» (bypass) no resto."""
+
     def tri(x, y):
         return {k: np.where(usa_a, x[k], y[k]) for k in ("typ", "min", "max")}
 
     def rl(x, y):
         if x is None and y is None:
             return None
-        x = np.full(f.shape, 200.0) if x is None else x    # caminho direto: sem reflexão
+        x = np.full(f.shape, 200.0) if x is None else x  # caminho direto: sem reflexão
         y = np.full(f.shape, 200.0) if y is None else y
         return np.where(usa_a, x, y)
 
     av = list(b.avisos) if not np.all(usa_a) else []
     if np.any(usa_a):
         filtro_fora = np.any(usa_a & (f > cp.LFCN6_CORTE + 1e-9))
-        av += [m for m in a.avisos if filtro_fora or "fora da banda passante" not in m]
-    return cp.Andar(a.nome, a.peca, a.tipo, tri(a.G, b.G), tri(a.NF, b.NF), tri(a.IP1, b.IP1), None, None,
-                    rl(a.rl_in, b.rl_in), rl(a.rl_out, b.rl_out), None, sorted(set(av)))
+        av += [m for m in a.avisos if filtro_fora or not any(t in m for t in cp.FORA_BANDA)]
+    return cp.Andar(
+        a.nome,
+        a.peca,
+        a.tipo,
+        tri(a.G, b.G),
+        tri(a.NF, b.NF),
+        tri(a.IP1, b.IP1),
+        None,
+        None,
+        rl(a.rl_in, b.rl_in),
+        rl(a.rl_out, b.rl_out),
+        None,
+        sorted(set(av)),
+    )
 
 
 def caminho_em(caminho: str, f: float, f_comut: float) -> str:
@@ -270,8 +329,9 @@ def caminho_em(caminho: str, f: float, f_comut: float) -> str:
     return "filtros" if f <= f_comut + 1e-9 else "bypass"
 
 
-def banda_ruido_ghz(caminho: str, bp_lo: float, bp_hi: float, bw_bypass: float, f: float | None = None,
-                    f_comut: float = 6.0) -> float:
+def banda_ruido_ghz(
+    caminho: str, bp_lo: float, bp_hi: float, bw_bypass: float, f: float | None = None, f_comut: float = 6.0
+) -> float:
     """Banda de ruído RX. No caminho «auto» depende da frequência; sem f dá-se o pior caso (bypass)."""
     if caminho == "auto":
         caminho = "bypass" if f is None else caminho_em(caminho, f, f_comut)

@@ -7,6 +7,7 @@ import numpy as np
 from sirfa import agc, cadeia as cd, componentes as cp, ligacao as lg
 
 INF = float("inf")
+from sirfa.idioma import T, etiqueta
 from sirfa.parametros import Globais, det_gama
 
 
@@ -15,8 +16,13 @@ def freqs(g: Globais) -> list[float]:
 
 
 def estado_tx(g: Globais, att: float | None = None) -> cd.Estado:
-    return cd.Estado(att=g.att_tx if att is None else att, caminho=g.caminho_tx, f_comut=g.f_comut, nivel_adf=g.nivel_adf,
-                     adf_suave=g.adf_suave)
+    return cd.Estado(
+        att=g.att_tx if att is None else att,
+        caminho=g.caminho_tx,
+        f_comut=g.f_comut,
+        nivel_adf=g.nivel_adf,
+        adf_suave=g.adf_suave,
+    )
 
 
 def tx_ponto(tx: list[dict], g: Globais) -> cd.Resultado:
@@ -76,21 +82,26 @@ def agc_rx_completo(rx: list[dict], g: Globais, gamas: list[tuple], manual: tupl
         origem = {"tipo": "manual"}
     elif g.alvo_modo == "meio":
         alvos = [(a + b_) / 2 for a, b_ in dets]
-        origem = {"tipo": "meio da gama do AD8318"}
+        origem = {"tipo": T("middle of the AD8318 range", "meio da gama do AD8318")}
     elif g.alvo_modo == "comum_topo":
         t = agc.topo(comum)
         if t is None:
             lo = max(d[0] for d in dets) + g.tol
             hi = min(d[1] for d in dets) - g.tol
-            covs = [agc.cobertura(c, pl, lo, hi, g.tol, g.margem_p1db) for c, pl in zip(cands, pins)] \
-                if hi >= lo else []
+            covs = (
+                [agc.cobertura(c, pl, lo, hi, g.tol, g.margem_p1db) for c, pl in zip(cands, pins)] if hi >= lo else []
+            )
             t = agc.melhor_alvo(covs)
             sem_janela = list(fs)
             if t is None:
                 t = sum((a + b_) / 2 for a, b_ in dets) / 2
         alvos = [t, t]
-        origem = {"tipo": "topo da janela comum" if not sem_janela else "alvo comum que acerta mais pontos"}
-    else:   # topo / centro por frequência
+        origem = {
+            "tipo": T("top of the common window", "topo da janela comum")
+            if not sem_janela
+            else T("common target that hits the most points", "alvo comum que acerta mais pontos")
+        }
+    else:  # topo / centro por frequência
         alvos = []
         for c, pl, j, (dmn, dmx), f in zip(cands, pins, jan, dets, fs):
             t = (agc.topo if g.alvo_modo == "topo" else agc.centro)(j)
@@ -99,14 +110,34 @@ def agc_rx_completo(rx: list[dict], g: Globais, gamas: list[tuple], manual: tupl
                 tk, nk = agc.cobertura(c, pl, dmn + g.tol, dmx - g.tol, g.tol, g.margem_p1db)
                 t = float(tk[np.flatnonzero(nk == nk.max())[-1]]) if len(tk) else (dmn + dmx) / 2
             alvos.append(t)
-        origem = {"tipo": "topo da janela por frequência" if g.alvo_modo == "topo" else "centro da janela"}
+        origem = {
+            "tipo": T("top of the window per frequency", "topo da janela por frequência")
+            if g.alvo_modo == "topo"
+            else T("centre of the window", "centro da janela")
+        }
 
-    res = [agc.agc_rx(c, pl, t, dmn, dmx, g.tol, manual, g.regra_bypass, g.margem_p1db)
-           for c, pl, t, (dmn, dmx) in zip(cands, pins, alvos, dets)]
-    diag = [agc.diagnostico(c, pl, dmn, dmx, g.margem_p1db) if not j else None
-            for c, pl, j, (dmn, dmx) in zip(cands, pins, jan, dets)]
-    return {"freqs": fs, "pins": pins, "cands": cands, "janelas": jan, "comum": comum, "alvos": alvos,
-            "dets": dets, "res": res, "sem_janela": sem_janela, "origem": origem, "diag": diag, "b_ghz": b}
+    res = [
+        agc.agc_rx(c, pl, t, dmn, dmx, g.tol, manual, g.regra_bypass, g.margem_p1db)
+        for c, pl, t, (dmn, dmx) in zip(cands, pins, alvos, dets)
+    ]
+    diag = [
+        agc.diagnostico(c, pl, dmn, dmx, g.margem_p1db) if not j else None
+        for c, pl, j, (dmn, dmx) in zip(cands, pins, jan, dets)
+    ]
+    return {
+        "freqs": fs,
+        "pins": pins,
+        "cands": cands,
+        "janelas": jan,
+        "comum": comum,
+        "alvos": alvos,
+        "dets": dets,
+        "res": res,
+        "sem_janela": sem_janela,
+        "origem": origem,
+        "diag": diag,
+        "b_ghz": b,
+    }
 
 
 def itens_visuais(res: cd.Resultado, linhas: list[dict]) -> list[dict]:
@@ -123,20 +154,42 @@ def itens_visuais(res: cd.Resultado, linhas: list[dict]) -> list[dict]:
             a = [res.andares[i] for i in idx]
             out.append({"linha": li, "titulo": a[0].nome, "sub": "ADRF5019", "idx": [idx[0]], "fantasma": False})
             if len(idx) == 3:
-                out.append({"linha": li, "titulo": a[1].nome, "sub": cp.PECAS[a[1].peca].nome.split(" (")[-1]
-                            .rstrip(")"), "idx": [idx[1]], "fantasma": False})
+                out.append(
+                    {
+                        "linha": li,
+                        "titulo": a[1].nome,
+                        "sub": cp.PECAS[a[1].peca].nome.split(" (")[-1].rstrip(")"),
+                        "idx": [idx[1]],
+                        "fantasma": False,
+                    }
+                )
             else:
-                out.append({"linha": li, "titulo": "bypass", "sub": "LFCN-6000D+ fora do caminho", "idx": [],
-                            "fantasma": True})
+                out.append(
+                    {
+                        "linha": li,
+                        "titulo": "bypass",
+                        "sub": T("LFCN-6000D+ out of the path", "LFCN-6000D+ fora do caminho"),
+                        "idx": [],
+                        "fantasma": True,
+                    }
+                )
             out.append({"linha": li, "titulo": a[-1].nome, "sub": "ADRF5019", "idx": [idx[-1]], "fantasma": False})
         else:
-            out.append({"linha": li, "titulo": r.get("Etiqueta") or r["Bloco"], "sub": "", "idx": idx,
-                        "fantasma": False})
+            out.append(
+                {
+                    "linha": li,
+                    "titulo": etiqueta(r.get("Etiqueta")) or cp.nome_bloco(r["Bloco"]),
+                    "sub": "",
+                    "idx": idx,
+                    "fantasma": False,
+                }
+            )
     return out
 
 
-def nos_por_linha(res: cd.Resultado, linhas: list[dict], p_in: dict | None, primeiro: int,
-                  nome_entrada: str) -> list[dict]:
+def nos_por_linha(
+    res: cd.Resultado, linhas: list[dict], p_in: dict | None, primeiro: int, nome_entrada: str
+) -> list[dict]:
     """Níveis nas interfaces entre blocos, numeradas como no diagrama (o filtro comutado conta três caixas).
     Devolve [{"n", "nome", "P": tri (nf,), "i": índice do nó em niveis()}]. Uma fonte (ADF4372) na 1.ª linha
     dá o nível de entrada."""
@@ -154,7 +207,14 @@ def nos_por_linha(res: cd.Resultado, linhas: list[dict], p_in: dict | None, prim
             no = it["idx"][-1] + 1
         elif not it["fantasma"]:
             continue
-        out.append({"n": n, "nome": f"saída de {it['titulo']}", "P": {k: nv[k][no] for k in nv}, "i": no})
+        out.append(
+            {
+                "n": n,
+                "nome": T(f"output of {it['titulo']}", f"saída de {it['titulo']}"),
+                "P": {k: nv[k][no] for k in nv},
+                "i": no,
+            }
+        )
         n += 1
     return out
 
@@ -184,19 +244,46 @@ def varrimento_rx(rx: list[dict], tx: list[dict], g: Globais, alvo: float, passo
     combos = []
     for byp in lna:
         for a in atts:
-            r = cd.analisar(rx, fs, cd.Estado(att=a, caminho=g.caminho_rx, f_comut=g.f_comut, lna_bypass=byp, erro_att_tipico=False))
+            r = cd.analisar(
+                rx,
+                fs,
+                cd.Estado(att=a, caminho=g.caminho_rx, f_comut=g.f_comut, lna_bypass=byp, erro_att_tipico=False),
+            )
             m = r.marg0 if r.n else np.full((1, len(fs)), INF)
             i = np.argmin(m, axis=0)
             combos.append((a, byp, r, m[i, np.arange(len(fs))], [r.andares[k].nome if r.n else "—" for k in i]))
     gamas = gama_pin(g, cd.analisar(tx, fs, estado_tx(g)), fs)
     dmin, dmax = (np.asarray(x, float) for x in det_gama(g, fs))
-    out = {k: [] for k in ("janela", "n_ok", "n", "margem", "critico", "snr_typ", "snr_pior", "det_fraco",
-                           "det_forte", "att_max", "pin")}
+    out = {
+        k: []
+        for k in (
+            "janela",
+            "n_ok",
+            "n",
+            "margem",
+            "critico",
+            "snr_typ",
+            "snr_pior",
+            "det_fraco",
+            "det_forte",
+            "att_max",
+            "pin",
+        )
+    }
     for j, f in enumerate(fs):
-        cands = [{"att": a, "att_total": a * n_att, "lna_bypass": byp,
-                  "g": {k: float(v[j]) for k, v in r.g_tot.items()},
-                  "nf": {k: float(v[j]) for k, v in r.nf_tot.items()}, "ktb": ktbs[j],
-                  "marg0": float(m0[j]), "critico": crit[j]} for a, byp, r, m0, crit in combos]
+        cands = [
+            {
+                "att": a,
+                "att_total": a * n_att,
+                "lna_bypass": byp,
+                "g": {k: float(v[j]) for k, v in r.g_tot.items()},
+                "nf": {k: float(v[j]) for k, v in r.nf_tot.items()},
+                "ktb": ktbs[j],
+                "marg0": float(m0[j]),
+                "critico": crit[j],
+            }
+            for a, byp, r, m0, crit in combos
+        ]
         pins = grelha_pin(*gamas[j])
         dmn, dmx = float(dmin[j]), float(dmax[j])
         res = agc.agc_rx(cands, pins, alvo, dmn, dmx, g.tol, None, g.regra_bypass, g.margem_p1db)
@@ -212,6 +299,12 @@ def varrimento_rx(rx: list[dict], tx: list[dict], g: Globais, alvo: float, passo
         out["det_forte"].append(res[-1]["det"]["max"])
         out["att_max"].append(max(x["att"] for x in res))
         out["pin"].append(gamas[j])
-    out.update(f=fs.tolist(), det_min=dmin.tolist(), det_max=dmax.tolist(), alvo=alvo, b_ghz=b,
-               comum=agc.intersetar(*out["janela"]) if all(out["janela"]) else [])
+    out.update(
+        f=fs.tolist(),
+        det_min=dmin.tolist(),
+        det_max=dmax.tolist(),
+        alvo=alvo,
+        b_ghz=b,
+        comum=agc.intersetar(*out["janela"]) if all(out["janela"]) else [],
+    )
     return out

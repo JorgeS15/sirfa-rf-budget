@@ -3,6 +3,20 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.6.0] - 2026-12-25
+
+### Added
+- Página web em https://jorges15.github.io/sirfa-rf-budget/ : a ferramenta corre no browser (stlite), sem servidor.
+  Publicada pelo GitHub Actions a cada alteração no `main` (pasta `web/`, workflow `pages.yml`). Os presets ficam
+  guardados no browser.
+- Interface em inglês (por omissão) e em português. A língua muda na barra lateral ou, na página web, no cabeçalho;
+  `?lang=pt` abre em português. As exportações saem na língua escolhida.
+- Teste das páginas nas duas línguas, incluindo que os números são iguais e que mudar a língua mantém os parâmetros.
+
+### Changed
+- Código formatado com o ruff (118 colunas). Os cálculos não mudaram.
+- Em ecrãs pequenos a barra lateral começa fechada.
+
 ## [1.5.0] - 2026-12-07
 
 Cadeia alinhada com o esquema SIRFA_RF v0.7 (relatório v3).

@@ -4,6 +4,8 @@ Ferramenta Streamlit de análise das cadeias TX e RX do leitor SIRFA (projeto de
 Todos os valores aparecem como **típico** com banda **mín./máx.** tirada das especificações dos datasheets;
 as fontes de cada número e as fórmulas estão na página «Fontes e fórmulas».
 
+Abre no browser, sem instalar nada: **https://jorges15.github.io/sirfa-rf-budget/** (inglês ou português).
+
 ## Páginas
 
 | Página | O que mostra |
@@ -27,6 +29,7 @@ estão na barra lateral e valem para todas as páginas.
 ```
 app.py            navegação e barra lateral
 sirfa/            modelo, sem Streamlit
+  idioma.py       textos em inglês e português
   componentes.py  biblioteca de peças (valores e fontes)
   cadeia.py       motor: ganho, Friis, P1dB, margens, desadaptação
   agc.py          AGC RX e TX
@@ -37,6 +40,7 @@ sirfa/            modelo, sem Streamlit
   dados/          curvas digitalizadas (curvas_tx.csv, hmc425a_erro.csv)
 ui/               barra lateral, editor, diagrama SVG, gráficos, cache
 paginas/          uma página por tarefa
+web/              página que corre a ferramenta no browser (GitHub Pages)
 tests/            regressão numérica e teste das páginas
 ```
 

@@ -1,0 +1,6 @@
+[global]
+# Ao mudar a língua, os valores dos controlos são repostos pelo session_state (ui/barra_lateral.py)
+disableWidgetStateDuplicationWarning = true
+
+[theme]
+primaryColor = "#0b6b52"
