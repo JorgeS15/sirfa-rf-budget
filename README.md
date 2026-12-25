@@ -1,61 +1,87 @@
-# SIRFA — análise da cadeia RF do leitor
+# SIRFA: RF budget
 
-Ferramenta Streamlit de análise das cadeias TX e RX do leitor SIRFA (projeto de Jorge Santos).
-Todos os valores aparecem como **típico** com banda **mín./máx.** tirada das especificações dos datasheets;
-as fontes de cada número e as fórmulas estão na página «Fontes e fórmulas».
+[Versão portuguesa](README_pt.md)
 
-Abre no browser, sem instalar nada: **https://jorges15.github.io/sirfa-rf-budget/** (inglês ou português).
+**SIRFA** (*System of Interrogation via RF for Authentication*) is a portable reader that authenticates products by their spectral response. It sends one tone at a time between **4 and 8 GHz** through one antenna and measures the power received at a second antenna.
 
-## Páginas
+This repository holds the analysis tool used to dimension the TX and RX chains of the reader. Each value has a **typical** figure and a **minimum/maximum** band taken from the datasheets. The source of each number and the formulas are on the page "Sources and formulas".
 
-| Página | O que mostra |
+**[Open the tool](https://jorges15.github.io/sirfa-rf-budget/)** in the browser, in English or Portuguese, with nothing to install.
+
+## About the project
+
+SIRFA is an academic project, developed in the Project course unit of the Bachelor's degree in Electrical and Computer Engineering (Licenciatura em Engenharia Eletrotécnica e de Computadores) at the Escola Superior de Tecnologia e Gestão (ESTG) of the Universidade de Leiria e Oeste (ULO), in the 2026/2027 academic year.
+
+It is divided into four repositories:
+
+| Repository | Contents | Online |
+|---|---|---|
+| [sirfa-hardware](https://github.com/JorgeS15/sirfa-hardware) | Schematics and printed circuit boards, in KiCad | [3D view of the boards](https://jorges15.github.io/sirfa-hardware/) |
+| [sirfa-firmware](https://github.com/JorgeS15/sirfa-firmware) | Program of the microcontroller and simulated reader | [Simulator of the reader](https://jorges15.github.io/sirfa-firmware/) |
+| [sirfa-software](https://github.com/JorgeS15/sirfa-software) | Windows program that controls the reader and exports the measurements |  |
+| **sirfa-rf-budget** | Analysis tool used to dimension the TX and RX chains | [RF budget](https://jorges15.github.io/sirfa-rf-budget/) |
+
+## Structure
+
+| Folder or file | Contents |
 |---|---|
-| Início | Contexto do projeto e como usar a ferramenta |
-| Diagrama de blocos | Diagrama TX/RX (estilo e numeração do v34) e editor das cadeias, com presets guardáveis |
-| Balanço | Potência em cada interface (TX no ponto de operação; RX com sinal forte e fraco) |
-| Resposta TX | Resposta 4–8 GHz da cadeia TX, AGC TX e detetor TX (porta acoplada) |
-| AGC RX | Estado dos atenuadores, detetor, NF, SNR e margem ao P1dB em função do Pin |
-| AGC RX na banda | AGC RX varrido de f1 a f2 com o alvo usado |
-| Ruído e compressão RX | NF acumulada (Friis), comparação de presets RX, P1dB da cascata |
-| Ligação pelo ar | Equação do radar, campo distante, contraste das ressonâncias |
-| Verificações | Critérios do projeto com valor, limite e estado; exportação Excel/LaTeX |
-| Fontes e fórmulas | Fórmulas (LaTeX), origem dos dados, parâmetros globais e pressupostos |
+| `app.py` | Navigation and sidebar |
+| `sirfa/` | Calculation model, independent of Streamlit: parts library, gain, noise and compression of the chain, AGC, radar equation, parameters, presets and digitised curves |
+| `ui/` | Sidebar, chain editor, block diagram and graphs |
+| `paginas/` | One file per page of the tool |
+| `web/` | Page that runs the tool in the browser, published on GitHub Pages |
+| `tests/` | Numerical regression and test of the pages |
+| `LEIAME_instalacao.txt` | Installation steps for a new Windows PC, in Portuguese |
 
-Os parâmetros globais (presets ativos, frequências, ponto de operação TX, Pin, detetor, AGC, ruído)
-estão na barra lateral e valem para todas as páginas.
+The code comments, the file names and the [changelog](CHANGELOG.md) are in Portuguese.
 
-## Estrutura
+## Pages of the tool
 
-```
-app.py            navegação e barra lateral
-sirfa/            modelo, sem Streamlit
-  idioma.py       textos em inglês e português
-  componentes.py  biblioteca de peças (valores e fontes)
-  cadeia.py       motor: ganho, Friis, P1dB, margens, desadaptação
-  agc.py          AGC RX e TX
-  ligacao.py      equação do radar
-  parametros.py   parâmetros globais e a sua origem
-  presets.py      cadeias pré-definidas e gravação em presets.json
-  analise.py      cálculos comuns às páginas
-  dados/          curvas digitalizadas (curvas_tx.csv, hmc425a_erro.csv)
-ui/               barra lateral, editor, diagrama SVG, gráficos, cache
-paginas/          uma página por tarefa
-web/              página que corre a ferramenta no browser (GitHub Pages)
-tests/            regressão numérica e teste das páginas
-```
+| Page | What it shows |
+|---|---|
+| Home | Context of the project and how to use the tool |
+| Block diagram | TX and RX diagram, and editor of the chains, with presets that can be saved |
+| Power budget | Power at each interface: TX at the operating point, RX with a strong and a weak signal |
+| TX response | Response of the TX chain from 4 to 8 GHz, TX AGC and TX detector (coupled port) |
+| RX AGC | State of the attenuators, detector, noise figure, SNR and margin to P1dB against the input power |
+| RX AGC across the band | RX AGC swept in frequency, with the target used |
+| RX noise and compression | Cumulative noise figure (Friis), comparison of RX presets and P1dB of the cascade |
+| Over-the-air link | Radar equation, far field and contrast of the resonances |
+| Checks | Project criteria with value, limit and state, and export to Excel and LaTeX |
+| Sources and formulas | Formulas, origin of the data, global parameters and assumptions |
 
-## Correr localmente
+The global parameters are in the sidebar and apply to all pages.
+
+## Run locally
+
+You need Python 3.10 or later.
 
 ```
 python -m venv .venv
-.venv\Scripts\activate        (Windows)
+.venv\Scripts\activate
 pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Testes: `python tests/test_regressao.py` e `python tests/smoke_paginas.py` (correm sozinhos no GitHub a
-cada push — separador «Actions»).
+The activation command is the one for Windows. On the Streamlit Community Cloud, where the main file is `app.py`, `presets.json` is deleted at each restart: save the presets with the JSON export.
 
-Na Streamlit Cloud o `presets.json` é apagado a cada reinício: guarda os presets com «Exportar JSON».
-Versão em `pyproject.toml`; alterações em `CHANGELOG.md`.
-Ficheiro principal para a Streamlit Community Cloud: `app.py`.
+## Tests
+
+```
+python tests/test_regressao.py
+python tests/smoke_paginas.py
+```
+
+They also run on GitHub at each push.
+
+## Current status
+
+- All results are calculated. There are no measurements of the reader yet.
+- The default chains follow version 0.7 of the RF board schematic, with the ADF4372 synthesizer. The current schematic uses the ADF4371, which is pin-compatible and has the same VCO.
+- The antennas have not been chosen yet. The return loss of the TX antenna is an adjustable assumption, 10 dB by default.
+
+## Author
+
+Jorge Santos, ESTG, Universidade de Leiria e Oeste.
+
+Supervisor: Professor Doutor Luís Miguel Moreira Mendes.
