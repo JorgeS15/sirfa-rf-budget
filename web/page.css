@@ -6,6 +6,8 @@
 }
 html, body { margin: 0; height: 100%; }
 body { display: flex; flex-direction: column; background: var(--panel); }
+/* Streamlit draws its floating lists outside #app: they take the font from here */
+body { font-family: "Source Sans", sans-serif; }
 .site, #status { font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
 .site { display: flex; flex: none; box-sizing: border-box; align-items: center; gap: 4px 20px; min-height: 52px; padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .site strong { font-size: 17px; }

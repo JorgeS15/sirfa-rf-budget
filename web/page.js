@@ -72,6 +72,14 @@ try {
   status.firstElementChild.textContent = TEXT[lang].failed;
 }
 
+// stlite gives the menu links an internal address: set the real one before a link is opened in a new tab or copied
+for (const type of ["pointerdown", "contextmenu", "focusin"]) {
+  document.addEventListener(type, (event) => {
+    const link = event.target.closest?.("a[href]");
+    if (link?.hostname === "stlite.invalid") link.href = location.origin + link.pathname;
+  }, true);
+}
+
 // Ready when the page has a title: hide the message and apply a language chosen while loading
 const ready = new MutationObserver(() => {
   if (!document.querySelector("#app h1")) return;
