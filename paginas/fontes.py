@@ -224,7 +224,8 @@ with t4:
   min. = power sum of the minima (does not include cancellation in phase opposition).
 - **ESD protection:** PGB1010402 at both antennas. The datasheet gives only the capacitance (0.04 pF typical), so the loss is
   calculated from it and is about 0.01 dB at 8 GHz [assumption: the same capacitance up to 8 GHz].
-- **Series capacitors of the antennas** (100 pF, C122 in TX and C123 in RX): not modelled, no loss data in the project.
+- **Series capacitor of the TX antenna** (C122, 100 pF): not modelled, no loss data in the project. The RX antenna has none; the
+  line is blocked by the input capacitor of the LNA (C72), which is part of the circuit of the amplifier.
 - **PMA3-14LN+ bias** (900 nH inductors): not a separate block; the datasheet values were already measured with
   the L1/L2 inductors of the Fig. 1 circuit (Coilcraft 0402DF-901XJRU). Valid if the board uses the same inductor.
 - **Bias-tees and generic protections** with the loss written in the table (0 dB while the part is not chosen).
@@ -259,7 +260,8 @@ with t4:
   mín. = soma de potências dos mínimos (não inclui o cancelamento em oposição de fase).
 - **Proteção ESD:** PGB1010402 nas duas antenas. O datasheet só dá a capacidade (0,04 pF típicos), por isso a perda é
   calculada a partir dela e é cerca de 0,01 dB a 8 GHz [assunção: a mesma capacidade até 8 GHz].
-- **Condensadores em série das antenas** (100 pF, C122 no TX e C123 no RX): não modelados, sem dados de perda no projeto.
+- **Condensador em série da antena TX** (C122, 100 pF): não modelado, sem dados de perda no projeto. A antena RX não tem nenhum;
+  a linha é isolada pelo condensador de entrada do LNA (C72), que faz parte do circuito do amplificador.
 - **Bias do PMA3-14LN+** (bobinas de 900 nH): não entra como bloco; os valores do datasheet já foram medidos com
   as bobinas L1/L2 do circuito da Fig. 1 (Coilcraft 0402DF-901XJRU). Vale se a placa usar a mesma bobina.
 - **Bias-tees e proteções genéricas** com a perda escrita na tabela (0 dB enquanto a peça não está escolhida).
