@@ -117,14 +117,14 @@ def svg(
         r = tx[it["linha"]]
         x = x0 + i * (W + GAP)
         xs_tx.append(x)
-        if r["Bloco"] == "ADF4372":
+        if r["Bloco"] == "ADF4371":
             p = r_tx.fonte["typ"]
             l3 = f"{_fmt(p[0])} / {_fmt(p[1])} dBm"
             el.append(
                 _caixa(
                     x,
                     y_tx,
-                    etiqueta(r.get("Etiqueta")) or "ADF4372",
+                    etiqueta(r.get("Etiqueta")) or "ADF4371",
                     T("synthesizer (2 outputs)", "sintetizador (2 saídas)"),
                     l3,
                 )
@@ -195,7 +195,7 @@ def svg(
         x_min = min(xd, x0)
     else:
         x_min = x0
-    # saídas laterais, numeradas a seguir às cadeias (como no diagrama v34: 21 porta acoplada, 22 RX_OUT)
+    # saídas laterais, numeradas a seguir às cadeias (21 porta acoplada, 22 RX_OUT)
     if pos_cpl is not None:
         x = pos_cpl
         nint += 1
@@ -228,7 +228,7 @@ def svg(
                 f'" y="{y_rx + H + 68}" class="s">monitorização (não calculada)</text>',
             )
         )
-    # porta isolada do acoplador (2.º AD8318, esquema v0.7): a seguir à porta acoplada, sem mudar a numeração v34
+    # porta isolada do acoplador (2.º AD8318): a seguir à porta acoplada, sem mudar a numeração
     iso = next((a for a in r_tx.andares if a.isolada), None)
     if pos_cpl is not None and iso is not None:
         x = pos_cpl + W + GAP

@@ -32,23 +32,23 @@ def fmt_tri(P, j):
 
 # ---------------------------------------------------------------- TX
 st.subheader("TX")
-if not tx or tx[0]["Bloco"] != "ADF4372":
+if not tx or tx[0]["Bloco"] != "ADF4371":
     st.warning(
         T(
-            "The TX chain must start with the ADF4372 to have an input level.",
-            "A cadeia TX tem de começar no ADF4372 para haver um nível de entrada.",
+            "The TX chain must start with the ADF4371 to have an input level.",
+            "A cadeia TX tem de começar no ADF4371 para haver um nível de entrada.",
         )
     )
     nos_tx = []
 else:
     r_tx = estado.tx_ponto(g)
-    nos_tx = an.nos_por_linha(r_tx, tx, None, 1, "ADF4372")
+    nos_tx = an.nos_por_linha(r_tx, tx, None, 1, "ADF4371")
     lat = r_tx.laterais()
     st.caption(
         T(
-            f"Operating point (sidebar): ADF4372 {g.nivel_adf:+g} dBm per output, attenuation {g.att_tx:g} "
+            f"Operating point (sidebar): ADF4371 {g.nivel_adf:+g} dBm per output, attenuation {g.att_tx:g} "
             f"dB, TX filter in {caminho(g.caminho_tx)}.",
-            f"Ponto de operação (barra lateral): ADF4372 {g.nivel_adf:+g} dBm por saída, atenuação "
+            f"Ponto de operação (barra lateral): ADF4371 {g.nivel_adf:+g} dBm por saída, atenuação "
             f"{g.att_tx:g} dB, filtro TX em {caminho(g.caminho_tx)}.",
         )
     )

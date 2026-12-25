@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.join(AQUI, ".."))
 from sirfa import cadeia as cd, componentes as cp  # noqa: E402
 
 BASE = json.load(open(os.path.join(AQUI, "regressao_base.json"), encoding="utf-8"))
-TX = [{"Bloco": b} for b in ["ADF4372", "NCR2-113+", "HMC425A", "HMC8410", "Filtro comutado", "FPC06152"]]
-# Desde o diagrama v34 o «Filtro comutado» tem o LFCN-6000D+; a base foi gravada com o filtro antigo
+TX = [{"Bloco": b} for b in ["ADF4371", "NCR2-113+", "HMC425A", "HMC8410", "Filtro comutado", "FPC06152"]]
+# O «Filtro comutado» tem o LFCN-6000D+; a base foi gravada com o filtro antigo
 # (HFCN-3800+ + LFCW-8700+), por isso no caminho «filtros» o grupo é escrito por extenso.
 _FILTRO_ANTIGO = [{"Bloco": "ADRF5019 RF1"}, {"Bloco": "HFCN-3800+"}, {"Bloco": "LFCW-8700+"},
                   {"Bloco": "ADRF5019 RF1"}]
@@ -72,8 +72,8 @@ if __name__ == "__main__":
     print("RX OK")
 
 
-def test_v07():
-    """Esquema v0.7: caminho «auto» = filtros até f_comut e bypass acima; porta isolada do FPC06076."""
+def test_esquema():
+    """Esquema da placa RF: caminho «auto» = filtros até f_comut e bypass acima; porta isolada do FPC06076."""
     import numpy as np
     from sirfa import presets as ps
     tx = ps.TX_PRESETS[ps.TX_ATIVO]
@@ -92,5 +92,5 @@ def test_v07():
 
 
 if __name__ == "__main__":
-    test_v07()
-    print("v0.7 OK")
+    test_esquema()
+    print("Esquema OK")

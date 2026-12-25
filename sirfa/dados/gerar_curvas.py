@@ -5,7 +5,8 @@ Gera sirfa/dados/curvas_tx.csv e sirfa/dados/hmc425a_erro.csv (4–8 GHz, passo 
 a partir dos ficheiros da pasta Componentes/. Corre-se uma vez; a aplicação só lê os CSV.
 
 Fontes por componente (ver também PECAS em sirfa/componentes.py):
-  ADF4372   — Fig. 13 do datasheet (curva "de-embedded"), digitalizada (página 12, 220 dpi)
+  ADF4372   — Fig. 13 do datasheet (curva "de-embedded"), digitalizada (página 12, 220 dpi);
+              a Fig. 13 do datasheet do ADF4371, a peça da placa, é a mesma
   NCR2-113+ — tabela "Typical Performance Data" (perda referida a 0,60 dB de meio de banda)
   HMC425A   — Fig. "Insertion Loss" (+25 °C) e "Bit Error vs. Frequency", digitalizadas (página 2, 200 dpi)
   HMC8410   — HMC8410LP2FE.csv (ganho, OP1dB, S11, S22, passo de 200 MHz)

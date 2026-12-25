@@ -20,10 +20,10 @@ st.title(T("Block diagram", "Diagrama de blocos"))
 st.caption(
     T(
         f"TX: **{etiqueta(g.tx_preset)}** · RX: **{etiqueta(g.rx_preset)}**. Typical gains per block at "
-        f"{g.f1:g} and {g.f2:g} GHz; TX at the operating point (ADF4372 {g.nivel_adf:+g} dBm, attenuation "
+        f"{g.f1:g} and {g.f2:g} GHz; TX at the operating point (ADF4371 {g.nivel_adf:+g} dBm, attenuation "
         f"{g.att_tx:g} dB); RX with the attenuators at 0 dB.",
         f"TX: **{etiqueta(g.tx_preset)}** · RX: **{etiqueta(g.rx_preset)}**. Ganhos típicos por bloco a "
-        f"{g.f1:g} e {g.f2:g} GHz; TX no ponto de operação (ADF4372 {g.nivel_adf:+g} dBm, atenuação "
+        f"{g.f1:g} e {g.f2:g} GHz; TX no ponto de operação (ADF4371 {g.nivel_adf:+g} dBm, atenuação "
         f"{g.att_tx:g} dB); RX com os atenuadores a 0 dB.",
     )
 )

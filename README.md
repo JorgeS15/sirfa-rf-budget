@@ -77,7 +77,7 @@ They also run on GitHub at each push.
 ## Current status
 
 - All results are calculated. There are no measurements of the reader yet.
-- The default chains follow version 0.7 of the RF board schematic, with the ADF4372 synthesizer. The current schematic uses the ADF4371, which is pin-compatible and has the same VCO.
+- The default chains have the parts of the RF board schematic. The 100 pF series capacitors of the antennas are not modelled, because the project has no loss data for them.
 - The antennas have not been chosen yet. The return loss of the TX antenna is an adjustable assumption, 10 dB by default.
 
 ## Author

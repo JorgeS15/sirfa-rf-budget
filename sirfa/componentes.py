@@ -154,6 +154,9 @@ def _rl_de_vswr(v):
     return -20 * np.log10((v - 1) / (v + 1))
 
 
+# PGB1010402 — datasheet Littelfuse PGB1: só dá a capacidade (0,04 pF típ. a 250 MHz; a curva é plana até ~3 GHz).
+_PGB1_C = 0.04e-12
+
 # ESD106-B1-W0201 — datasheet Infineon v2.2, Figure 9 «Insertion loss, measured in a 50 Ω system»,
 # digitalizada (página 10, 600 dpi; incerteza da leitura ≈ ±0,02 dB). Só típico.
 _ESD106_F = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
@@ -200,9 +203,9 @@ class Peca:
 
 
 PECAS: dict[str, Peca] = {
-    "ADF4372": Peca(
-        ("ADF4372 (RF8AUX, 2 outputs)", "ADF4372 (RF8AUX, 2 saídas)"),
-        "ADF4372",
+    "ADF4371": Peca(
+        ("ADF4371 (RF8AUX, 2 outputs)", "ADF4371 (RF8AUX, 2 saídas)"),
+        "ADF4371",
         "fonte",
         (
             "Level per output chosen in the sidebar (−4 / −1 dBm, no shunt inductor). Shape against frequency: Fig. "
@@ -317,10 +320,10 @@ PECAS: dict[str, Peca] = {
         (
             "Mini-Circuits LFCW-8000+ datasheet (REV. OR): typical from the “Typical Performance Data at 25 °C” "
             "table (linear interpolation in dB between points [assumption]); maximum 2.3 dB in DC–8 GHz (above 8 GHz "
-            "only the typical); return loss from the same table. In diagram v34 it appears as “LCFW-8000+”.",
+            "only the typical); return loss from the same table.",
             "Datasheet Mini-Circuits LFCW-8000+ (REV. OR): típico da tabela «Typical Performance Data at 25 °C» "
             "(interpolação linear em dB entre pontos [assunção]); máximo 2,3 dB em DC–8 GHz (acima de 8 GHz só o "
-            "típico); return loss da mesma tabela. No diagrama v34 aparece como «LCFW-8000+».",
+            "típico); return loss da mesma tabela.",
         ),
     ),
     "LFCN-6000D+": Peca(
@@ -361,7 +364,7 @@ PECAS: dict[str, Peca] = {
             "the S4P shows the same value in both directions]. Min. return loss 15 dB (worst case; the S4P gives "
             "18–44 dB). The .s4p numbers the ports differently (coupled = 3, isolated = 4); the roles follow the "
             "measured values, which match the datasheet plots. Pins: datasheet configuration 1 (1 input, 2 output, 3 "
-            "isolated, 4 coupled), the same as schematic v0.7.",
+            "isolated, 4 coupled), the same as in the schematic.",
             "Típico: FPC06076_Data.s4p da Knowles (medida de 2015, 10 MHz–20 GHz; sirfa/dados/fpc06076.csv). "
             "Limites: datasheet (June 2024). Linha principal: típico 0,17–0,28 dB (S21), máx. 0,3 dB. Porta "
             "acoplada: típico 20,8–21,9 dB (S4P), banda 20–22 dB. Porta isolada (2.º AD8318): fuga direta da entrada "
@@ -371,7 +374,7 @@ PECAS: dict[str, Peca] = {
             "mesmo valor nos dois sentidos]. Return loss mín. 15 dB (pior caso; o S4P dá 18–44 dB). O .s4p numera as "
             "portas de outra forma (acoplada = 3, isolada = 4); os papéis seguem os valores medidos, que batem com "
             "os gráficos do datasheet. Pinos: configuração 1 do datasheet (1 entrada, 2 saída, 3 isolada, 4 "
-            "acoplada), a mesma do esquema v0.7.",
+            "acoplada), a mesma do esquema.",
         ),
     ),
     "PDR06390": Peca(
@@ -396,6 +399,19 @@ PECAS: dict[str, Peca] = {
             "Perda escrita na tabela (0 dB enquanto a peça não estiver escolhida).",
         ),
         usa_g=True,
+    ),
+    "PGB1010402": Peca(
+        ("PGB1010402 (ESD protection, 0.04 pF)", "PGB1010402 (proteção ESD, 0,04 pF)"),
+        "PGB1010402",
+        "pas",
+        (
+            "Littelfuse PGB1 datasheet: only the typical capacitance, 0.04 pF at 250 MHz, with a flat curve up to "
+            "about 3 GHz. Loss calculated for that capacitance across a 50 Ω line [assumption: the same value up to 8 "
+            "GHz, no inductance]: 10·log(1 + (ωC·25 Ω)²), about 0.01 dB at 8 GHz. No maximum in the datasheet.",
+            "Datasheet Littelfuse PGB1: só a capacidade típica, 0,04 pF a 250 MHz, com curva plana até cerca de 3 "
+            "GHz. Perda calculada para essa capacidade em paralelo numa linha de 50 Ω [assunção: o mesmo valor até 8 "
+            "GHz, sem indutância]: 10·log(1 + (ωC·25 Ω)²), cerca de 0,01 dB a 8 GHz. Sem máximo no datasheet.",
+        ),
     ),
     "ESD106-B1-W0201": Peca(
         ("ESD106-B1-W0201 (ESD protection, 0.13 pF)", "ESD106-B1-W0201 (proteção ESD, 0,13 pF)"),
@@ -446,11 +462,11 @@ PECAS: dict[str, Peca] = {
         "Filtro comutado",
         "grupo",
         (
-            "Diagram v34. “filters” path: ADRF5019 (RF1) → LFCN-6000D+ (6 GHz low-pass) → ADRF5019 (RF1). “bypass” "
+            "“Filters” path: ADRF5019 (RF1) → LFCN-6000D+ (6 GHz low-pass) → ADRF5019 (RF1). “bypass” "
             "path: ADRF5019 (RF2) → ADRF5019 (RF2). “auto” path: filters up to the switching frequency and bypass "
             "above it (per frequency). The path and the switching frequency are chosen in the sidebar (TX and RX "
             "separately).",
-            "Diagrama v34. Caminho «filtros»: ADRF5019 (RF1) → LFCN-6000D+ (passa-baixo 6 GHz) → ADRF5019 (RF1). "
+            "Caminho «filtros»: ADRF5019 (RF1) → LFCN-6000D+ (passa-baixo 6 GHz) → ADRF5019 (RF1). "
             "Caminho «bypass»: ADRF5019 (RF2) → ADRF5019 (RF2). Caminho «auto»: filtros até à frequência de "
             "comutação e bypass acima dela (por frequência). O caminho e a frequência de comutação escolhem-se na "
             "barra lateral (TX e RX à parte).",
@@ -501,11 +517,11 @@ def chave_bloco(nome: str) -> str:
 
 PECAS_TX = list(PECAS)
 # RX: amplificador sempre o PMA3-14LN+ (o HMC8410 fica só no TX)
-PECAS_RX = [k for k in PECAS if k not in ("ADF4372", "HMC8410", "HMC8410 com bypass")]
+PECAS_RX = [k for k in PECAS if k not in ("ADF4371", "HMC8410", "HMC8410 com bypass")]
 GRUPOS_LNA = {"HMC8410 com bypass": "HMC8410", "PMA3-14LN+ com bypass": "PMA3-14LN+"}  # o 1.º só para cadeias antigas
 
 
-def adf4372(f, nivel: float, suave: bool = True) -> dict:
+def adf4371(f, nivel: float, suave: bool = True) -> dict:
     """Potência à saída do balun antes da perda (soma das duas saídas), típ./mín./máx. (dBm)."""
     col = "adf_fig13_suave_dBm" if suave else "adf_fig13_dBm"
     forma = curva(col, f) - _CURVAS[col].iloc[0] + 1.0
@@ -695,6 +711,9 @@ def avaliar(
     if peca == "NCR2-113+":
         il = curva("balun_il_dB", f)
         return _passivo(nome, peca, f, il, np.maximum(2.7 + 0.60, il), rl_out=curva("balun_rl_dB", f), avisos=av)
+    if peca == "PGB1010402":
+        b_norm = 2 * np.pi * f * 1e9 * _PGB1_C * 25.0
+        return _passivo(nome, peca, f, 10 * np.log10(1 + b_norm**2), avisos=av)
     if peca == "ESD106-B1-W0201":
         if np.any(f > 10.0):
             av.append(
