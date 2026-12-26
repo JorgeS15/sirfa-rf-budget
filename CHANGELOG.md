@@ -3,6 +3,11 @@
 Histórico de alterações da ferramenta SIRFA (formato [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/),
 versões [SemVer](https://semver.org/lang/pt-PT/)). A versão aparece no fundo da barra lateral.
 
+## [1.7.2] - 2026-12-26
+
+### Changed
+- Página web: o link para o repositório passa a ser uma das abas do cabeçalho, também em ecrãs pequenos.
+
 ## [1.7.1] - 2026-12-25
 
 ### Fixed
