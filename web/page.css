@@ -32,5 +32,9 @@ body { font-family: "Source Sans", sans-serif; }
 @media (max-width: 760px) {
   .site { padding: 0 16px; gap: 4px 14px; }
   .site nav { gap: 14px; }
-  .site strong, .site .repo { display: none; }
+  .site strong { display: none; }
+}
+@media (max-width: 430px) {
+  .site { padding: 0 10px; gap: 4px 8px; font-size: 13px; }
+  .site nav { gap: 8px; }
 }
